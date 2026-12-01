@@ -48,9 +48,14 @@
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // 3. Caja delimitadora y etiqueta con ID continuo ByteTrack
-      ctx.strokeStyle = "#f54e00";
-      ctx.lineWidth = 2;
+      // 3. Caja delimitadora y etiqueta con ID continuo ByteTrack y telemetría US-06
+      var esMerodeo = Boolean(det.merodeo_confirmado);
+      var esRecurrente = Boolean(det.trayectoria_recurrente);
+      var tieneTiempo = typeof det.tiempo_estancia_seg === "number" && det.tiempo_estancia_seg > 0;
+      var colorCaja = esMerodeo ? "#cf2d56" : (tieneTiempo ? "#c08532" : "#f54e00");
+
+      ctx.strokeStyle = colorCaja;
+      ctx.lineWidth = esMerodeo ? 2.6 : 2;
       ctx.strokeRect(bx, by, bw, bh);
 
       var confPct = Math.round((Number(det.confianza) || 0) * 100);
@@ -58,12 +63,20 @@
       var etiqueta = tieneId
         ? ("ID #" + det.track_id + " · " + confPct + "%")
         : ("Persona " + confPct + "%");
+      if (typeof det.tiempo_estancia_seg === "number") {
+        etiqueta += " · " + det.tiempo_estancia_seg.toFixed(1) + "s";
+      }
+      if (esMerodeo) {
+        etiqueta += esRecurrente ? " · REC/ALERTA" : " · MERODEO";
+      } else if (esRecurrente) {
+        etiqueta += " · REC";
+      }
       ctx.font = "600 11px monospace";
       var anchoTexto = ctx.measureText(etiqueta).width + 10;
       var altoEtiqueta = 18;
       var etiqY = by >= altoEtiqueta ? by - altoEtiqueta : by;
 
-      ctx.fillStyle = "#26251e";
+      ctx.fillStyle = esMerodeo ? "#cf2d56" : "#26251e";
       ctx.fillRect(bx, etiqY, anchoTexto, altoEtiqueta);
       ctx.fillStyle = "#fafaf7";
       ctx.fillText(etiqueta, bx + 5, etiqY + 13);

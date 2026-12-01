@@ -278,7 +278,7 @@
           inferencia_ms: data.inferencia_ms,
           area_cerco_pct: data.area_cerco_pct,
           peatones: data.peatones_detectados !== undefined ? data.peatones_detectados : deteccionesActivas.length,
-          alertas: 0
+          alertas: (data.merodeo && data.merodeo.alertas_confirmadas !== undefined) ? data.merodeo.alertas_confirmadas : 0
         });
       }
       return;
