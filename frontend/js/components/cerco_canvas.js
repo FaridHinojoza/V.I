@@ -1,5 +1,6 @@
-/* Controlador modular del Cerco Virtual Dinámico y Cajas YOLO en HTML5 Canvas (US-03 / US-04).
- * Opera en memoria de la sesión actual (4 a 6 vértices) tanto sobre cámara local como sobre flujo RTSP.
+/* Controlador modular del Cerco Virtual Dinámico, Cajas YOLO y Semáforo de Estados (US-03 a US-07).
+ * Opera en memoria de la sesión actual (4 a 6 vértices) tanto sobre cámara local como sobre flujo RTSP,
+ * reflejando en vivo los estados Verde (Normal), Amarillo (En observación) y Rojo (Alerta confirmada).
  */
 (function () {
   "use strict";
@@ -90,6 +91,7 @@
     var btnEditarCerco = opciones.btnEditarCerco;
     var btnLimpiarCerco = opciones.btnLimpiarCerco;
     var cercoVerticesBadge = opciones.cercoVerticesBadge;
+    var cercoEstadoBadge = opciones.cercoEstadoBadge;
     var cercoStatusHint = opciones.cercoStatusHint;
     var estaCamaraActiva = opciones.estaCamaraActiva;
     var enviarMensajeWS = opciones.enviarMensajeWS;
@@ -103,14 +105,54 @@
     var arrastrandoIdx = null;
     var estadoVisualCerco = "verde";
 
+    function normalizarEstadoCerco(valor) {
+      if (typeof valor !== "string") { return null; }
+      var limpio = valor.trim().toLowerCase();
+      if (limpio === "verde" || limpio === "amarillo" || limpio === "rojo") {
+        return limpio;
+      }
+      return null;
+    }
+
     function obtenerColoresEstado() {
       if (estadoVisualCerco === "amarillo") {
-        return { trazo: "#c08532", relleno: "rgba(192, 133, 50, 0.22)" };
+        return {
+          trazo: "#c08532",
+          relleno: "rgba(192, 133, 50, 0.24)",
+          grosor: 3.0,
+          etiqueta: "Cerco: En observación",
+          claseBadge: "estado-cerco-amarillo"
+        };
       }
       if (estadoVisualCerco === "rojo") {
-        return { trazo: "#cf2d56", relleno: "rgba(207, 45, 86, 0.28)" };
+        return {
+          trazo: "#cf2d56",
+          relleno: "rgba(207, 45, 86, 0.30)",
+          grosor: 3.5,
+          etiqueta: "Cerco: Alerta de merodeo",
+          claseBadge: "estado-cerco-rojo"
+        };
       }
-      return { trazo: "#1f8a65", relleno: "rgba(31, 138, 101, 0.16)" };
+      return {
+        trazo: "#1f8a65",
+        relleno: "rgba(31, 138, 101, 0.16)",
+        grosor: 2.5,
+        etiqueta: "Cerco: Normal",
+        claseBadge: "estado-cerco-verde"
+      };
+    }
+
+    function sincronizarBadgeEstadoCerco() {
+      if (!cercoEstadoBadge) { return; }
+      var activo = (modoCerco === "CERRADO" || modoCerco === "EDITANDO") && vertices.length >= 4;
+      if (!activo) {
+        cercoEstadoBadge.className = "badge-estado-cerco estado-cerco-verde hidden";
+        cercoEstadoBadge.textContent = "Cerco: Normal";
+        return;
+      }
+      var paleta = obtenerColoresEstado();
+      cercoEstadoBadge.className = "badge-estado-cerco " + paleta.claseBadge;
+      cercoEstadoBadge.textContent = paleta.etiqueta;
     }
 
     function renderizarLienzo() {
@@ -135,7 +177,7 @@
       }
 
       ctx.strokeStyle = paleta.trazo;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = paleta.grosor;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       ctx.stroke();
@@ -149,7 +191,9 @@
         ctx.arc(vx, vy, (modoCerco === "EDITANDO") ? 7 : 5, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
         ctx.fill();
-        ctx.strokeStyle = esCierre ? "#f54e00" : "#26251e";
+        ctx.strokeStyle = esCierre
+          ? "#f54e00"
+          : (modoCerco === "CERRADO" ? paleta.trazo : "#26251e");
         ctx.lineWidth = esCierre ? 3 : 2;
         ctx.stroke();
 
@@ -222,6 +266,7 @@
         cercoStatusHint.textContent = "Cerco activo (" + vertices.length + " vértices). Vigilancia lista.";
       }
       enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
+      sincronizarBadgeEstadoCerco();
       renderizarLienzo();
     }
 
@@ -231,6 +276,7 @@
       modoCerco = "INACTIVO";
       arrastrandoIdx = null;
       estadoVisualCerco = "verde";
+      sincronizarBadgeEstadoCerco();
 
       if (alLimpiarDetecciones) { alLimpiarDetecciones(); }
 
@@ -268,6 +314,7 @@
         vertices = [];
         cajasActivas = [];
         estadoVisualCerco = "verde";
+        sincronizarBadgeEstadoCerco();
         if (alLimpiarDetecciones) { alLimpiarDetecciones(); }
 
         btnDibujarCerco.classList.add("btn-active-tool");
@@ -406,13 +453,23 @@
         }
       },
       actualizarEstadoServidor: function (nuevoEstado) {
-        if (nuevoEstado) {
-          estadoVisualCerco = nuevoEstado;
+        var normalizado = normalizarEstadoCerco(nuevoEstado);
+        if (normalizado) {
+          estadoVisualCerco = normalizado;
+          sincronizarBadgeEstadoCerco();
           renderizarLienzo();
         }
       },
-      actualizarDetecciones: function (nuevasCajas) {
+      obtenerEstadoActual: function () {
+        return estadoVisualCerco;
+      },
+      actualizarDetecciones: function (nuevasCajas, nuevoEstado) {
         cajasActivas = Array.isArray(nuevasCajas) ? nuevasCajas : [];
+        var normalizado = normalizarEstadoCerco(nuevoEstado);
+        if (normalizado) {
+          estadoVisualCerco = normalizado;
+          sincronizarBadgeEstadoCerco();
+        }
         renderizarLienzo();
       }
     };

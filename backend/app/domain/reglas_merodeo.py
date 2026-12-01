@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -56,8 +57,12 @@ class UmbralesMerodeo:
     TIEMPO_MAX_SEG: float = 60.0
 
     def __post_init__(self) -> None:
+        if isinstance(self.tiempo_permanencia_seg, bool):
+            raise ValueError(
+                f"El umbral de tiempo de permanencia debe ser un número real; se recibió {self.tiempo_permanencia_seg!r}."
+            )
         tiempo = float(self.tiempo_permanencia_seg)
-        if not (self.TIEMPO_MIN_SEG <= tiempo <= self.TIEMPO_MAX_SEG):
+        if not math.isfinite(tiempo) or not (self.TIEMPO_MIN_SEG <= tiempo <= self.TIEMPO_MAX_SEG):
             raise ValueError(
                 f"El umbral de tiempo de permanencia debe estar entre {self.TIEMPO_MIN_SEG:.0f} "
                 f"y {self.TIEMPO_MAX_SEG:.0f} segundos; se recibió {tiempo}."

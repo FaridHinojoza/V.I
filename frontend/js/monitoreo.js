@@ -1,7 +1,7 @@
-/* Pantalla 3 — Monitoreo en Vivo (US-02 / US-03 / US-04 / RF-03 a RF-07 / RNF-01 / CP-02 a CP-04).
+/* Pantalla 4 — Monitoreo en Vivo (US-02 a US-07 / RF-03 a RF-12 / RNF-01 / CP-02 a CP-05).
  * Orquesta el acceso dual a cámara en vivo: Cámara Local (PC vía WebRTC/getUserMedia)
  * o Enlace de Cámara en Red (RTSP / IP vía WebSocket /ws/monitoreo), junto con la detección
- * de peatones con YOLO en CPU y la telemetría operativa.
+ * de peatones con YOLO en CPU, seguimiento ByteTrack, ajuste de umbrales en vivo y estados del cerco.
  */
 (function () {
   "use strict";
@@ -125,6 +125,7 @@
     btnEditarCerco: VI.byId("editar-cerco"),
     btnLimpiarCerco: VI.byId("limpiar-cerco"),
     cercoVerticesBadge: VI.byId("cerco-vertices-badge"),
+    cercoEstadoBadge: VI.byId("cerco-estado-badge"),
     cercoStatusHint: cercoStatusHint,
     estaCamaraActiva: estaCamaraActiva,
     enviarMensajeWS: enviarMensajeWS,
@@ -133,6 +134,19 @@
       deteccionesActivas = [];
       esperandoDeteccion = false;
       actualizarMetricasDOM({ peatones: 0, alertas: 0 });
+    }
+  });
+
+  var umbralesCtrl = window.VIUmbrales.crearControladorUmbrales({
+    inputTiempo: VI.byId("umbral-tiempo"),
+    labelTiempo: VI.byId("umbral-tiempo-valor"),
+    inputTrayectoria: VI.byId("umbral-trayectoria"),
+    labelTrayectoria: VI.byId("umbral-trayectoria-valor"),
+    btnAplicar: VI.byId("aplicar-umbrales"),
+    nodoFeedback: VI.byId("umbrales-feedback"),
+    enviarMensajeWS: enviarMensajeWS,
+    estaCanalAbierto: function () {
+      return Boolean(socket && socket.readyState === WebSocket.OPEN);
     }
   });
 
@@ -225,6 +239,7 @@
 
     socket.onclose = function () {
       socket = null;
+      umbralesCtrl.deshabilitarPorDesconexion();
       if (rtspConectando || rtspActivo) {
         manejarFalloStreamRed("Se cerró el canal de transmisión con el servidor.");
       }
@@ -237,6 +252,11 @@
 
   function procesarMensajeServidor(data) {
     if (!data || !data.tipo) { return; }
+
+    if (data.tipo === "conexion_establecida") {
+      umbralesCtrl.sincronizarAlConectar(data.umbrales_activos);
+      return;
+    }
 
     if (data.tipo === "rtsp_conectado") {
       rtspConectando = false;
@@ -254,12 +274,16 @@
       btnIniciarCamara.disabled = false;
 
       cercoCtrl.habilitarAlConectar();
+      umbralesCtrl.habilitarParaSesion();
       return;
     }
 
     if (data.tipo === "fotograma_rtsp" && rtspActivo) {
       if (rtspImgElement && data.frame_b64) {
         rtspImgElement.src = "data:image/jpeg;base64," + data.frame_b64;
+      }
+      if (data.estado_cerco) {
+        cercoCtrl.actualizarEstadoServidor(data.estado_cerco);
       }
       if (data.metricas) {
         actualizarMetricasDOM(data.metricas);
@@ -270,7 +294,8 @@
     if (data.tipo === "resultado_deteccion") {
       esperandoDeteccion = false;
       deteccionesActivas = Array.isArray(data.detecciones) ? data.detecciones : [];
-      cercoCtrl.actualizarDetecciones(deteccionesActivas);
+      var estadoCerco = data.estado_cerco || (data.merodeo && data.merodeo.estado_cerco);
+      cercoCtrl.actualizarDetecciones(deteccionesActivas, estadoCerco);
       if (data.metricas) {
         actualizarMetricasDOM(data.metricas);
       } else {
@@ -281,6 +306,19 @@
           alertas: (data.merodeo && data.merodeo.alertas_confirmadas !== undefined) ? data.merodeo.alertas_confirmadas : 0
         });
       }
+      return;
+    }
+
+    if (data.tipo === "umbrales_actualizados") {
+      umbralesCtrl.aplicarConfirmacionServidor(data.umbrales_activos);
+      if (data.estado_cerco) {
+        cercoCtrl.actualizarEstadoServidor(data.estado_cerco);
+      }
+      return;
+    }
+
+    if (data.tipo === "error_umbrales") {
+      umbralesCtrl.mostrarErrorServidor(data.mensaje, data.umbrales_activos);
       return;
     }
 
@@ -302,7 +340,7 @@
     } else if (data.tipo === "cerco_limpiado") {
       deteccionesActivas = [];
       esperandoDeteccion = false;
-      cercoCtrl.actualizarDetecciones([]);
+      cercoCtrl.actualizarDetecciones([], data.estado || "verde");
       actualizarMetricaArea(0.0);
       actualizarMetricasDOM({ peatones: 0, alertas: 0 });
     } else if (data.tipo === "error_cerco" && cercoStatusHint) {
@@ -328,6 +366,7 @@
 
     VI.showFieldError("rtsp-url-input", mensajeError);
     cercoCtrl.limpiar(false);
+    umbralesCtrl.deshabilitarPorDesconexion();
   }
 
   function desconectarWebSocket() {
@@ -480,6 +519,7 @@
     btnIniciarCamara.disabled = false;
 
     cercoCtrl.limpiar(false);
+    umbralesCtrl.deshabilitarPorDesconexion();
     reiniciarMetricasDOM();
 
     if (habiaRtsp && socket && socket.readyState === WebSocket.OPEN) {
@@ -567,13 +607,5 @@
     releaseSession(current)
       .catch(function () { /* Expiración en servidor */ })
       .then(function () { window.location.replace("/login"); });
-  });
-
-  var etiquetasTrayectoria = { "1": "Baja", "2": "Media", "3": "Alta" };
-  VI.byId("umbral-tiempo").addEventListener("input", function (event) {
-    VI.byId("umbral-tiempo-valor").textContent = event.target.value + " s";
-  });
-  VI.byId("umbral-trayectoria").addEventListener("input", function (event) {
-    VI.byId("umbral-trayectoria-valor").textContent = etiquetasTrayectoria[event.target.value] || "Media";
   });
 })();
