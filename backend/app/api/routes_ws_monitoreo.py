@@ -1,9 +1,10 @@
-"""Router y controlador WebSocket para Monitoreo en Vivo (US-02 / US-03 / US-04 / US-05).
+"""Router y controlador WebSocket para Monitoreo en Vivo (US-02 a US-06).
 
 Gobierna el canal bidireccional /ws/monitoreo con autenticación obligatoria
 por token JWT, soporte dual para cámara local (PC) o enlace de cámara en red (RTSP / IP),
-ciclo de vida del cerco virtual en memoria, detección YOLO + seguimiento ByteTrack en CPU/RAM
-y emisión continua de las 8 métricas computacionales de V 1.2 (RF-03 a RF-08, RF-11, CP-02 a CP-04).
+ciclo de vida del cerco virtual en memoria, detección YOLO + seguimiento ByteTrack,
+evaluación de merodeo por tiempo de permanencia y trayectoria recurrente (US-06 / RF-09)
+y emisión continua de las 8 métricas computacionales de V 1.2 (RF-03 a RF-09, RF-11, CP-02 a CP-05).
 """
 
 from __future__ import annotations
@@ -27,11 +28,13 @@ from backend.app.domain.cerco_virtual import (
 )
 from backend.app.domain.metricas import MetricasOperativas
 from backend.app.domain.ports import IDetectorPeatones, IRastreadorPeatones
+from backend.app.domain.reglas_merodeo import EvaluadorMerodeo, UmbralesMerodeo
 from backend.app.vision.capturador_rtsp import (
     CapturadorRTSP,
     URLCamaraInvalidaError,
 )
 from backend.app.vision.estrategias_roi import EstrategiaCercoVirtual
+from backend.app.vision.motor_vision import MotorVisionYMerodeo
 from backend.app.vision.tracker_bytetrack import RastreadorByteTrack
 from backend.app.vision.yolo_detector import (
     DetectorYOLOCPU,
@@ -105,26 +108,42 @@ def _crear_rastreador_ws(websocket: WebSocket) -> IRastreadorPeatones:
     return RastreadorByteTrack(conf_alta=conf_alta)
 
 
+def _crear_evaluador_merodeo_ws(websocket: WebSocket) -> EvaluadorMerodeo:
+    """Instancia un evaluador de merodeo aislado en memoria para la sesión activa (US-06)."""
+    fabrica: Optional[Callable[[], EvaluadorMerodeo]] = getattr(
+        websocket.app.state, "evaluador_merodeo_factory", None
+    )
+    if fabrica is not None:
+        return fabrica()
+    return EvaluadorMerodeo(umbrales=UmbralesMerodeo())
+
+
+def _obtener_reloj_ws(websocket: WebSocket) -> Callable[[], float]:
+    """Resuelve el proveedor de reloj monotónico para la medición de permanencia (RF-09)."""
+    reloj: Optional[Callable[[], float]] = getattr(
+        websocket.app.state, "reloj_monotonico", None
+    )
+    return reloj if reloj is not None else time.monotonic
+
+
 class _GestorStreamRTSPSesion:
-    """Administra la captura RTSP, seguimiento ByteTrack y las 8 métricas sobre CPU/RAM."""
+    """Administra captura RTSP, seguimiento ByteTrack, merodeo (US-06) y las 8 métricas."""
 
     def __init__(
         self,
         websocket: WebSocket,
         envio_lock: asyncio.Lock,
         cerco_activo: CercoVirtualEnMemoria,
-        estrategia_cerco: EstrategiaCercoVirtual,
-        detector: IDetectorPeatones,
-        rastreador: IRastreadorPeatones,
+        motor_vision: MotorVisionYMerodeo,
+        reloj: Callable[[], float],
         monitor_telemetria: MonitorTelemetriaProceso,
         capturador_factory: Callable[[str], CapturadorRTSP],
     ) -> None:
         self._ws = websocket
         self._envio_lock = envio_lock
         self._cerco = cerco_activo
-        self._estrategia = estrategia_cerco
-        self._detector = detector
-        self._rastreador = rastreador
+        self._motor = motor_vision
+        self._reloj = reloj
         self._telemetria = monitor_telemetria
         self._factory = capturador_factory
         self._capturador: Optional[CapturadorRTSP] = None
@@ -133,13 +152,15 @@ class _GestorStreamRTSPSesion:
         self._ultimo_disparo_yolo: float = 0.0
         self._ultima_inferencia_ms: float = 0.0
         self._ultimos_peatones: int = 0
+        self._ultimas_alertas: int = 0
         self._ultimo_fps_rtsp: float = 0.0
 
     def reiniciar_telemetria_cerco(self) -> None:
-        """Limpia contadores de inferencia y pistas ByteTrack cuando se borra el cerco."""
+        """Limpia contadores, pistas ByteTrack y temporizadores de merodeo al borrar el cerco."""
         self._ultima_inferencia_ms = 0.0
         self._ultimos_peatones = 0
-        self._rastreador.reiniciar()
+        self._ultimas_alertas = 0
+        self._motor.reiniciar_sesion()
 
     async def iniciar(self, url_raw: str) -> None:
         """Valida, conecta e inicia la emisión continua del enlace RTSP solicitado."""
@@ -222,27 +243,27 @@ class _GestorStreamRTSPSesion:
         self._tarea_yolo = asyncio.create_task(self._ejecutar_yolo_rtsp(frame_bgr))
 
     async def _ejecutar_yolo_rtsp(self, frame_bgr: Any) -> None:
-        """Ejecuta EstrategiaCercoVirtual + ByteTrack sobre el cuadro BGR en memoria."""
+        """Ejecuta MotorVisionYMerodeo (YOLO + ByteTrack + RF-09) sobre el cuadro BGR."""
         try:
             resultado = await ejecutar_inferencia_cpu(
-                self._estrategia.procesar,
+                self._motor.procesar_cuadro,
                 frame_bgr,
                 self._cerco,
-                self._detector,
-                self._rastreador,
+                self._reloj(),
             )
             if self._capturador is None or not self._capturador.activo:
                 return
 
             self._ultima_inferencia_ms = float(resultado.inferencia_ms)
             self._ultimos_peatones = int(resultado.peatones_detectados)
+            self._ultimas_alertas = int(resultado.alertas_confirmadas_sesion)
             respuesta = resultado.to_dict()
             respuesta["tipo"] = "resultado_deteccion"
             respuesta["metricas"] = self._telemetria.construir_metricas(
                 inferencia_ms=resultado.inferencia_ms,
                 area_cerco_pct=resultado.area_cerco_pct,
                 peatones=resultado.peatones_detectados,
-                alertas=0,
+                alertas=resultado.alertas_confirmadas_sesion,
                 fps_override=self._ultimo_fps_rtsp,
             ).to_dict()
             respuesta["timestamp"] = _ahora_iso()
@@ -282,6 +303,7 @@ class _GestorStreamRTSPSesion:
                     else fotograma.inferencia_ms
                 )
                 peatones = self._ultimos_peatones if self._cerco.esta_cerrado else 0
+                alertas = self._ultimas_alertas if self._cerco.esta_cerrado else 0
 
                 # Contabilizar bytes estimados del fotograma saliente para reportar KB/s inmediatos
                 kbs_actual = self._telemetria.registrar_bytes_payload(
@@ -296,7 +318,7 @@ class _GestorStreamRTSPSesion:
                     gpu_pct=fotograma.gpu_pct,
                     ancho_banda_kbs=kbs_actual,
                     peatones=peatones,
-                    alertas=0,
+                    alertas=alertas,
                 ).to_dict()
 
                 await _enviar_json_seguro(
@@ -359,12 +381,11 @@ async def _manejar_procesar_frame(
     envio_lock: asyncio.Lock,
     data: dict[str, Any],
     cerco_activo: CercoVirtualEnMemoria,
-    estrategia_cerco: EstrategiaCercoVirtual,
-    detector: IDetectorPeatones,
-    rastreador: IRastreadorPeatones,
+    motor_vision: MotorVisionYMerodeo,
+    reloj: Callable[[], float],
     monitor_telemetria: MonitorTelemetriaProceso,
 ) -> None:
-    """Procesa un fotograma de cámara local ejecutando YOLO + ByteTrack y las 8 métricas."""
+    """Procesa un fotograma local con YOLO + ByteTrack + EvaluadorMerodeo (US-06 / RF-09)."""
     monitor_telemetria.registrar_fotograma()
 
     if not cerco_activo.esta_cerrado:
@@ -380,12 +401,21 @@ async def _manejar_procesar_frame(
             {
                 "tipo": "resultado_deteccion",
                 "cerco_activo": False,
+                "estado_cerco": "verde",
                 "detecciones": [],
                 "peatones_detectados": 0,
                 "inferencia_ms": 0.0,
                 "area_cerco_pct": 0.0,
                 "imgsz": 0,
-                "dispositivo": detector.dispositivo,
+                "dispositivo": motor_vision.dispositivo,
+                "merodeo": {
+                    "estado_cerco": "verde",
+                    "peatones_en_cerco": 0,
+                    "peatones_en_alerta": 0,
+                    "alertas_confirmadas": 0,
+                    "nuevas_alertas": [],
+                    "umbrales_activos": motor_vision.umbrales_activos.to_dict(),
+                },
                 "metricas": metricas_sin_cerco,
                 "timestamp": _ahora_iso(),
             },
@@ -421,11 +451,10 @@ async def _manejar_procesar_frame(
         return
 
     resultado = await ejecutar_inferencia_cpu(
-        estrategia_cerco.procesar,
+        motor_vision.procesar_cuadro,
         imagen,
         cerco_activo,
-        detector,
-        rastreador,
+        reloj(),
     )
     respuesta = resultado.to_dict()
     respuesta["tipo"] = "resultado_deteccion"
@@ -433,7 +462,7 @@ async def _manejar_procesar_frame(
         inferencia_ms=resultado.inferencia_ms,
         area_cerco_pct=resultado.area_cerco_pct,
         peatones=resultado.peatones_detectados,
-        alertas=0,
+        alertas=resultado.alertas_confirmadas_sesion,
     ).to_dict()
     respuesta["timestamp"] = _ahora_iso()
     await _enviar_json_seguro(websocket, envio_lock, respuesta, monitor_telemetria)
@@ -488,9 +517,8 @@ async def _despachar_evento_ws(
     websocket: WebSocket,
     envio_lock: asyncio.Lock,
     cerco_activo: CercoVirtualEnMemoria,
-    estrategia_cerco: EstrategiaCercoVirtual,
-    detector: IDetectorPeatones,
-    rastreador: IRastreadorPeatones,
+    motor_vision: MotorVisionYMerodeo,
+    reloj: Callable[[], float],
     monitor_telemetria: MonitorTelemetriaProceso,
     gestor_rtsp: _GestorStreamRTSPSesion,
     data: dict[str, Any],
@@ -512,7 +540,7 @@ async def _despachar_evento_ws(
         logger.info("Estado de cámara local reportado por el cliente: %s", estado)
         if estado == "desconectada":
             await gestor_rtsp.detener(notificar_cliente=False)
-            rastreador.reiniciar()
+            motor_vision.reiniciar_sesion()
             monitor_telemetria.reiniciar()
         await _enviar_json_seguro(
             websocket,
@@ -542,9 +570,8 @@ async def _despachar_evento_ws(
 
     if tipo_mensaje == "limpiar_cerco":
         cerco_activo.limpiar()
-        rastreador.reiniciar()
         gestor_rtsp.reiniciar_telemetria_cerco()
-        logger.info("Cerco virtual y rastreador ByteTrack limpiados en sesión activa.")
+        logger.info("Cerco virtual, ByteTrack y evaluador de merodeo limpiados en sesión activa.")
         await _enviar_json_seguro(
             websocket,
             envio_lock,
@@ -559,9 +586,8 @@ async def _despachar_evento_ws(
             envio_lock=envio_lock,
             data=data,
             cerco_activo=cerco_activo,
-            estrategia_cerco=estrategia_cerco,
-            detector=detector,
-            rastreador=rastreador,
+            motor_vision=motor_vision,
+            reloj=reloj,
             monitor_telemetria=monitor_telemetria,
         )
         return
@@ -579,7 +605,7 @@ async def websocket_monitoreo(
     websocket: WebSocket,
     token: Optional[str] = Query(default=None),
 ) -> None:
-    """Canal WebSocket en tiempo real para Monitoreo en Vivo (US-02 a US-05 / V 1.2)."""
+    """Canal WebSocket en tiempo real para Monitoreo en Vivo (US-02 a US-06 / V 1.2)."""
     sesion = await _validar_sesion_ws(websocket, token)
     if sesion is None:
         return
@@ -593,6 +619,14 @@ async def websocket_monitoreo(
     estrategia_cerco = _crear_estrategia_cerco_ws(websocket)
     detector = _obtener_detector_ws(websocket)
     rastreador = _crear_rastreador_ws(websocket)
+    evaluador_merodeo = _crear_evaluador_merodeo_ws(websocket)
+    reloj = _obtener_reloj_ws(websocket)
+    motor_vision = MotorVisionYMerodeo(
+        estrategia_cerco=estrategia_cerco,
+        detector=detector,
+        rastreador=rastreador,
+        evaluador_merodeo=evaluador_merodeo,
+    )
     monitor_telemetria = MonitorTelemetriaProceso()
     capturador_factory: Callable[[str], CapturadorRTSP] = getattr(
         websocket.app.state, "rtsp_capturador_factory", CapturadorRTSP
@@ -601,9 +635,8 @@ async def websocket_monitoreo(
         websocket=websocket,
         envio_lock=envio_lock,
         cerco_activo=cerco_activo,
-        estrategia_cerco=estrategia_cerco,
-        detector=detector,
-        rastreador=rastreador,
+        motor_vision=motor_vision,
+        reloj=reloj,
         monitor_telemetria=monitor_telemetria,
         capturador_factory=capturador_factory,
     )
@@ -616,6 +649,7 @@ async def websocket_monitoreo(
             "usuario": usuario,
             "timestamp": _ahora_iso(),
             "telemetria_inicial": MetricasOperativas.iniciales().to_dict(),
+            "umbrales_activos": motor_vision.umbrales_activos.to_dict(),
         },
         monitor_telemetria,
     )
@@ -639,9 +673,8 @@ async def websocket_monitoreo(
                 websocket=websocket,
                 envio_lock=envio_lock,
                 cerco_activo=cerco_activo,
-                estrategia_cerco=estrategia_cerco,
-                detector=detector,
-                rastreador=rastreador,
+                motor_vision=motor_vision,
+                reloj=reloj,
                 monitor_telemetria=monitor_telemetria,
                 gestor_rtsp=gestor_rtsp,
                 data=data,
