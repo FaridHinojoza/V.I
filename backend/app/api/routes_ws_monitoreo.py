@@ -1,10 +1,11 @@
-"""Router y controlador WebSocket para Monitoreo en Vivo (US-02 a US-06).
+"""Router y controlador WebSocket para Monitoreo en Vivo (US-02 a US-07).
 
 Gobierna el canal bidireccional /ws/monitoreo con autenticación obligatoria
 por token JWT, soporte dual para cámara local (PC) o enlace de cámara en red (RTSP / IP),
 ciclo de vida del cerco virtual en memoria, detección YOLO + seguimiento ByteTrack,
-evaluación de merodeo por tiempo de permanencia y trayectoria recurrente (US-06 / RF-09)
-y emisión continua de las 8 métricas computacionales de V 1.2 (RF-03 a RF-09, RF-11, CP-02 a CP-05).
+evaluación de merodeo por tiempo de permanencia y trayectoria recurrente (US-06 / RF-09),
+ajuste en vivo de umbrales y semáforo de estados del cerco (US-07 / RF-10 / RF-12)
+y emisión continua de las 8 métricas computacionales de V 1.2 (RF-03 a RF-12, CP-02 a CP-05).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from backend.app.core.telemetry import MonitorTelemetriaProceso
 from backend.app.domain.cerco_virtual import (
     CercoInvalidoError,
     CercoVirtualEnMemoria,
+    EstadoCerco,
 )
 from backend.app.domain.metricas import MetricasOperativas
 from backend.app.domain.ports import IDetectorPeatones, IRastreadorPeatones
@@ -329,6 +331,11 @@ class _GestorStreamRTSPSesion:
                         "frame_b64": fotograma.jpeg_b64,
                         "ancho": fotograma.ancho,
                         "alto": fotograma.alto,
+                        "estado_cerco": (
+                            self._cerco.estado.value
+                            if self._cerco.esta_cerrado
+                            else EstadoCerco.NORMAL.value
+                        ),
                         "metricas": metricas_frame,
                         "timestamp": _ahora_iso(),
                     },
@@ -513,6 +520,77 @@ async def _manejar_cerco_actualizado(
         )
 
 
+async def _manejar_actualizar_umbrales(
+    websocket: WebSocket,
+    envio_lock: asyncio.Lock,
+    cerco_activo: CercoVirtualEnMemoria,
+    motor_vision: MotorVisionYMerodeo,
+    data: dict[str, Any],
+    monitor_telemetria: MonitorTelemetriaProceso,
+) -> None:
+    """Actualiza umbrales de tiempo y trayectoria en vivo sin reiniciar video ni pistas (RF-10)."""
+    actuales = motor_vision.umbrales_activos
+    tiene_tiempo = "tiempo_permanencia_seg" in data
+    tiene_sens = "sensibilidad_trayectoria" in data or "nivel_trayectoria" in data
+
+    try:
+        if not tiene_tiempo and not tiene_sens:
+            raise ValueError(
+                "Debe proporcionar al menos un umbral de tiempo de permanencia o trayectoria."
+            )
+
+        tiempo_raw = (
+            data.get("tiempo_permanencia_seg")
+            if tiene_tiempo
+            else actuales.tiempo_permanencia_seg
+        )
+        sens_raw = (
+            data["sensibilidad_trayectoria"]
+            if "sensibilidad_trayectoria" in data
+            else (
+                data["nivel_trayectoria"]
+                if "nivel_trayectoria" in data
+                else actuales.sensibilidad_trayectoria
+            )
+        )
+        nuevos_umbrales = UmbralesMerodeo(
+            tiempo_permanencia_seg=tiempo_raw,  # type: ignore[arg-type]
+            sensibilidad_trayectoria=sens_raw,
+            tolerancia_ausencia_seg=actuales.tolerancia_ausencia_seg,
+            max_dt_cuadro_seg=actuales.max_dt_cuadro_seg,
+        )
+        aplicados = motor_vision.actualizar_umbrales(nuevos_umbrales)
+        logger.info(
+            "Umbrales de merodeo actualizados en vivo: %.1fs / sensibilidad=%s",
+            aplicados.tiempo_permanencia_seg,
+            aplicados.sensibilidad_trayectoria.value,
+        )
+        await _enviar_json_seguro(
+            websocket,
+            envio_lock,
+            {
+                "tipo": "umbrales_actualizados",
+                "umbrales_activos": aplicados.to_dict(),
+                "estado_cerco": cerco_activo.estado.value,
+                "timestamp": _ahora_iso(),
+            },
+            monitor_telemetria,
+        )
+    except (ValueError, TypeError) as err:
+        logger.warning("Solicitud de actualización de umbrales rechazada: %s", err)
+        await _enviar_json_seguro(
+            websocket,
+            envio_lock,
+            {
+                "tipo": "error_umbrales",
+                "mensaje": str(err),
+                "umbrales_activos": actuales.to_dict(),
+                "timestamp": _ahora_iso(),
+            },
+            monitor_telemetria,
+        )
+
+
 async def _despachar_evento_ws(
     websocket: WebSocket,
     envio_lock: asyncio.Lock,
@@ -575,8 +653,24 @@ async def _despachar_evento_ws(
         await _enviar_json_seguro(
             websocket,
             envio_lock,
-            {"tipo": "cerco_limpiado", "area_cerco_pct": 0.0, "timestamp": _ahora_iso()},
+            {
+                "tipo": "cerco_limpiado",
+                "area_cerco_pct": 0.0,
+                "estado": cerco_activo.estado.value,
+                "timestamp": _ahora_iso(),
+            },
             monitor_telemetria,
+        )
+        return
+
+    if tipo_mensaje == "actualizar_umbrales":
+        await _manejar_actualizar_umbrales(
+            websocket=websocket,
+            envio_lock=envio_lock,
+            cerco_activo=cerco_activo,
+            motor_vision=motor_vision,
+            data=data,
+            monitor_telemetria=monitor_telemetria,
         )
         return
 
