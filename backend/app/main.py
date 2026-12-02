@@ -12,10 +12,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from backend.app.api.routes_alertas import router as alertas_router
 from backend.app.api.routes_auth import router as auth_router
 from backend.app.api.routes_ws_monitoreo import router as monitoreo_router
 from backend.app.api.schemas import HealthResponse
 from backend.app.application.gestor_sesion import GestorSesionUnica
+from backend.app.application.servicio_alertas import ServicioAlertas
 from backend.app.core.config import Settings, get_settings
 from backend.app.infrastructure.repositorio_mongodb import RepositorioMongoDB
 
@@ -96,6 +98,7 @@ def create_app(
         fastapi_app.state.settings = active_settings
         fastapi_app.state.repositorio = active_repo
         fastapi_app.state.gestor_sesion = active_gestor
+        fastapi_app.state.servicio_alertas = ServicioAlertas(repositorio=active_repo)
 
         try:
             yield
@@ -144,6 +147,7 @@ def create_app(
         return JSONResponse(status_code=422, content={"detail": sanitized_errors})
 
     fastapi_app.include_router(auth_router)
+    fastapi_app.include_router(alertas_router)
     fastapi_app.include_router(monitoreo_router)
 
     @fastapi_app.get("/api/health", response_model=HealthResponse, tags=["Sistema"])

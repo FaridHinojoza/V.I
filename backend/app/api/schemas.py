@@ -302,3 +302,25 @@ class RecuperarActualizarResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
+
+
+class AlertaDetalleResponse(BaseModel):
+    """Esquema de respuesta de una alerta de merodeo con evidencia .jpg (US-08 / RF-13 / RF-14)."""
+
+    id: str
+    usuario_id: Union[str, None] = None
+    track_id: int
+    motivo_alerta: str
+    tiempo_estancia_seg: float
+    fecha_evento: str
+    fecha: str
+    hora: str
+    nombre_archivo: str
+    captura_jpg: str
+
+
+class ListadoAlertasResponse(BaseModel):
+    """Listado de alertas de merodeo pertenecientes al usuario autenticado."""
+
+    total: int
+    alertas: list[AlertaDetalleResponse]

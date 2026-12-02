@@ -17,9 +17,11 @@ import logging
 import time
 from typing import Any, Callable, Optional
 
+from bson import ObjectId
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
 
 from backend.app.application.gestor_sesion import GestorSesionUnica
+from backend.app.application.servicio_alertas import ServicioAlertas
 from backend.app.core.concurrency import ejecutar_inferencia_cpu
 from backend.app.core.config import Settings
 from backend.app.core.telemetry import MonitorTelemetriaProceso
@@ -128,6 +130,59 @@ def _obtener_reloj_ws(websocket: WebSocket) -> Callable[[], float]:
     return reloj if reloj is not None else time.monotonic
 
 
+def _obtener_servicio_alertas_ws(websocket: WebSocket) -> Optional[ServicioAlertas]:
+    """Resuelve ServicioAlertas si el repositorio activo soporta persistencia de alertas."""
+    servicio: Optional[ServicioAlertas] = getattr(
+        websocket.app.state, "servicio_alertas", None
+    )
+    if servicio is not None:
+        return servicio
+    repo = getattr(websocket.app.state, "repositorio", None)
+    if repo is not None and hasattr(repo, "guardarAlertaAutomatica"):
+        return ServicioAlertas(repositorio=repo)
+    return None
+
+
+async def _persistir_y_emitir_alertas(
+    websocket: WebSocket,
+    envio_lock: asyncio.Lock,
+    servicio_alertas: Optional[ServicioAlertas],
+    usuario_id: Optional[ObjectId],
+    imagen: Any,
+    cerco: CercoVirtualEnMemoria,
+    resultado: Any,
+    monitor_telemetria: MonitorTelemetriaProceso,
+) -> None:
+    """Genera captura .jpg, guarda en MongoDB y emite `alerta_generada` en vivo (US-08 / RF-13)."""
+    nuevas = resultado.evaluacion_merodeo.nuevas_alertas
+    if not nuevas or servicio_alertas is None:
+        return
+    try:
+        guardadas = await asyncio.to_thread(
+            servicio_alertas.registrar_alertas_confirmadas,
+            usuario_id=usuario_id,
+            imagen=imagen,
+            cerco=cerco,
+            detecciones=resultado.detecciones,
+            nuevas_alertas=nuevas,
+        )
+    except Exception as exc:
+        logger.warning("No se pudo persistir alerta automática en MongoDB: %s", exc)
+        return
+
+    for alerta_dict in guardadas:
+        await _enviar_json_seguro(
+            websocket,
+            envio_lock,
+            {
+                "tipo": "alerta_generada",
+                "alerta": alerta_dict,
+                "timestamp": _ahora_iso(),
+            },
+            monitor_telemetria,
+        )
+
+
 class _GestorStreamRTSPSesion:
     """Administra captura RTSP, seguimiento ByteTrack, merodeo (US-06) y las 8 métricas."""
 
@@ -140,6 +195,8 @@ class _GestorStreamRTSPSesion:
         reloj: Callable[[], float],
         monitor_telemetria: MonitorTelemetriaProceso,
         capturador_factory: Callable[[str], CapturadorRTSP],
+        servicio_alertas: Optional[ServicioAlertas] = None,
+        usuario_id: Optional[ObjectId] = None,
     ) -> None:
         self._ws = websocket
         self._envio_lock = envio_lock
@@ -148,6 +205,8 @@ class _GestorStreamRTSPSesion:
         self._reloj = reloj
         self._telemetria = monitor_telemetria
         self._factory = capturador_factory
+        self._servicio_alertas = servicio_alertas
+        self._usuario_id = usuario_id
         self._capturador: Optional[CapturadorRTSP] = None
         self._tarea_emision: Optional[asyncio.Task[None]] = None
         self._tarea_yolo: Optional[asyncio.Task[None]] = None
@@ -272,6 +331,16 @@ class _GestorStreamRTSPSesion:
             await _enviar_json_seguro(
                 self._ws, self._envio_lock, respuesta, self._telemetria
             )
+            await _persistir_y_emitir_alertas(
+                websocket=self._ws,
+                envio_lock=self._envio_lock,
+                servicio_alertas=self._servicio_alertas,
+                usuario_id=self._usuario_id,
+                imagen=frame_bgr,
+                cerco=self._cerco,
+                resultado=resultado,
+                monitor_telemetria=self._telemetria,
+            )
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -391,6 +460,8 @@ async def _manejar_procesar_frame(
     motor_vision: MotorVisionYMerodeo,
     reloj: Callable[[], float],
     monitor_telemetria: MonitorTelemetriaProceso,
+    servicio_alertas: Optional[ServicioAlertas] = None,
+    usuario_id: Optional[ObjectId] = None,
 ) -> None:
     """Procesa un fotograma local con YOLO + ByteTrack + EvaluadorMerodeo (US-06 / RF-09)."""
     monitor_telemetria.registrar_fotograma()
@@ -473,6 +544,16 @@ async def _manejar_procesar_frame(
     ).to_dict()
     respuesta["timestamp"] = _ahora_iso()
     await _enviar_json_seguro(websocket, envio_lock, respuesta, monitor_telemetria)
+    await _persistir_y_emitir_alertas(
+        websocket=websocket,
+        envio_lock=envio_lock,
+        servicio_alertas=servicio_alertas,
+        usuario_id=usuario_id,
+        imagen=imagen,
+        cerco=cerco_activo,
+        resultado=resultado,
+        monitor_telemetria=monitor_telemetria,
+    )
 
 
 async def _manejar_cerco_actualizado(
@@ -600,6 +681,8 @@ async def _despachar_evento_ws(
     monitor_telemetria: MonitorTelemetriaProceso,
     gestor_rtsp: _GestorStreamRTSPSesion,
     data: dict[str, Any],
+    servicio_alertas: Optional[ServicioAlertas] = None,
+    usuario_id: Optional[ObjectId] = None,
 ) -> None:
     """Enruta cada mensaje JSON entrante del cliente hacia su manejador específico."""
     tipo_mensaje = data.get("tipo")
@@ -683,6 +766,8 @@ async def _despachar_evento_ws(
             motor_vision=motor_vision,
             reloj=reloj,
             monitor_telemetria=monitor_telemetria,
+            servicio_alertas=servicio_alertas,
+            usuario_id=usuario_id,
         )
         return
 
@@ -699,7 +784,7 @@ async def websocket_monitoreo(
     websocket: WebSocket,
     token: Optional[str] = Query(default=None),
 ) -> None:
-    """Canal WebSocket en tiempo real para Monitoreo en Vivo (US-02 a US-06 / V 1.2)."""
+    """Canal WebSocket en tiempo real para Monitoreo en Vivo (US-02 a US-08 / V 1.2)."""
     sesion = await _validar_sesion_ws(websocket, token)
     if sesion is None:
         return
@@ -715,6 +800,12 @@ async def websocket_monitoreo(
     rastreador = _crear_rastreador_ws(websocket)
     evaluador_merodeo = _crear_evaluador_merodeo_ws(websocket)
     reloj = _obtener_reloj_ws(websocket)
+    servicio_alertas = _obtener_servicio_alertas_ws(websocket)
+    usuario_id = (
+        servicio_alertas.resolver_usuario_id(usuario)
+        if servicio_alertas is not None
+        else None
+    )
     motor_vision = MotorVisionYMerodeo(
         estrategia_cerco=estrategia_cerco,
         detector=detector,
@@ -733,6 +824,8 @@ async def websocket_monitoreo(
         reloj=reloj,
         monitor_telemetria=monitor_telemetria,
         capturador_factory=capturador_factory,
+        servicio_alertas=servicio_alertas,
+        usuario_id=usuario_id,
     )
 
     await _enviar_json_seguro(
@@ -772,6 +865,8 @@ async def websocket_monitoreo(
                 monitor_telemetria=monitor_telemetria,
                 gestor_rtsp=gestor_rtsp,
                 data=data,
+                servicio_alertas=servicio_alertas,
+                usuario_id=usuario_id,
             )
     except WebSocketDisconnect:
         logger.info("Canal WebSocket /ws/monitoreo desconectado por el cliente.")
