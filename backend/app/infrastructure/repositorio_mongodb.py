@@ -397,6 +397,28 @@ class RepositorioMongoDB:
                 filtro["motivo_alerta"] = motivo
         return list(self.colAlertas.find(filtro).sort("fecha_evento", DESCENDING))
 
+    def obtenerAlertaPorId(
+        self,
+        alerta_id: Any,
+        *,
+        usuario_id: Optional[ObjectId] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Consulta una alerta específica por su _id restringida al usuario propietario."""
+        if isinstance(alerta_id, ObjectId):
+            oid = alerta_id
+        elif isinstance(alerta_id, str):
+            self._validar_str(alerta_id, "alerta_id", permitir_vacio=False, prohibir_dolar=True)
+            if not ObjectId.is_valid(alerta_id):
+                return None
+            oid = ObjectId(alerta_id)
+        else:
+            return None
+
+        filtro: dict[str, Any] = {"_id": oid}
+        if usuario_id is not None:
+            filtro["usuario_id"] = usuario_id
+        return self.colAlertas.find_one(filtro)
+
     def consultarEvaluaciones(
         self,
         *,

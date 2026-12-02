@@ -150,6 +150,24 @@
     }
   });
 
+  var alertasCtrl = window.VIAlertas.crearControladorAlertas({
+    contenedorLista: VI.byId("alertas-lista"),
+    estadoVacio: VI.byId("alertas-vacio"),
+    modalOverlay: VI.byId("modal-visor-alerta"),
+    modalImagen: VI.byId("visor-imagen-jpg"),
+    nodoTrackId: VI.byId("visor-track-id"),
+    nodoMotivo: VI.byId("visor-motivo"),
+    nodoTiempo: VI.byId("visor-tiempo"),
+    nodoFecha: VI.byId("visor-fecha"),
+    nodoHora: VI.byId("visor-hora"),
+    nodoArchivo: VI.byId("visor-archivo"),
+    nodoEstadoCarga: VI.byId("visor-estado-carga"),
+    btnDescargar: VI.byId("visor-descargar-jpg"),
+    btnCerrar: VI.byId("visor-cerrar-btn"),
+    btnCerrarX: VI.byId("visor-cerrar-x"),
+    obtenerToken: function () { return token; }
+  });
+
   // ---------------------------------------------------------------------------
   // Captura de Fotogramas de Cámara Local con Backpressure hacia YOLO en CPU (US-04)
   // ---------------------------------------------------------------------------
@@ -306,6 +324,11 @@
           alertas: (data.merodeo && data.merodeo.alertas_confirmadas !== undefined) ? data.merodeo.alertas_confirmadas : 0
         });
       }
+      return;
+    }
+
+    if (data.tipo === "alerta_generada" && data.alerta) {
+      alertasCtrl.agregarAlerta(data.alerta);
       return;
     }
 

@@ -1,0 +1,247 @@
+/* Estilos de US-08: Tarjetas de Alertas en Tiempo Real (Figura 9) y Modal Visor (Figura 10).
+ * Sigue estrictamente los tokens editoriales de DESIGN.md (hairlines 1px, sin drop shadows,
+ * lienzo crema #f7f7f4, tinta #26251e y acento primario #f54e00).
+ */
+
+.alertas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.alerta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--rounded-md);
+}
+
+.alerta-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.alerta-thumb {
+  flex: 0 0 74px;
+  width: 74px;
+  height: 54px;
+  border-radius: var(--rounded-xs);
+  border: 1px solid var(--hairline-strong);
+  background: var(--canvas-soft);
+  object-fit: cover;
+  display: block;
+}
+
+.alerta-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.alerta-meta-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.alerta-meta-motivo {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.35;
+}
+
+.alerta-meta-estancia {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.alerta-btn-ver {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* Pantalla 5: Modal Visor Ampliado de Captura Fotográfica (Figura 10) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(38, 37, 30, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+}
+
+.modal-overlay.hidden {
+  display: none;
+}
+
+.modal-visor {
+  width: 100%;
+  max-width: 1040px;
+  max-height: 92vh;
+  background: var(--surface-card);
+  border: 1px solid var(--ink);
+  border-radius: var(--rounded-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-visor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: var(--ink);
+  color: var(--on-primary);
+}
+
+.modal-visor-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.88px;
+  text-transform: uppercase;
+  color: var(--on-primary);
+}
+
+.modal-visor-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--rounded-xs);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-visor-close:hover {
+  background: var(--canvas);
+}
+
+.modal-visor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) 310px;
+  gap: var(--space-base);
+  padding: var(--space-base);
+  background: var(--canvas);
+  overflow-y: auto;
+}
+
+.modal-visor-media {
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--rounded-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+  overflow: hidden;
+}
+
+.modal-visor-img {
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  display: block;
+}
+
+.modal-visor-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.visor-detalle-box {
+  background: var(--surface-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--rounded-md);
+  overflow: hidden;
+  flex: 1;
+}
+
+.visor-detalle-head {
+  padding: 10px 14px;
+  background: var(--surface-strong);
+  border-bottom: 1px solid var(--hairline-strong);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.88px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.visor-detalle-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.visor-dato {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.visor-dato-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.visor-dato-valor {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.visor-dato-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.visor-estado-carga {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 16px;
+}
+
+.visor-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+@media (max-width: 860px) {
+  .modal-visor-body {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-visor-media {
+    min-height: 240px;
+  }
+}
