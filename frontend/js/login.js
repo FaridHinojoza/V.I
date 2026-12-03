@@ -18,6 +18,7 @@
       .catch(function () { /* sin red: permanecer en login */ });
   }
 
+  // --- Envío del formulario de acceso, validación local y manejo de respuesta 401/422 ---
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     VI.hideAlert("login");

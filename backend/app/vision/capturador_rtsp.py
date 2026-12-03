@@ -21,6 +21,7 @@ from backend.app.core.telemetry import MonitorTelemetriaProceso
 
 logger = logging.getLogger(__name__)
 
+# --- Validación de esquemas permitidos, expresiones regulares y parámetros FFmpeg/TCP ---
 _ESQUEMAS_PERMITIDOS = frozenset({"rtsp", "rtsps", "http", "https"})
 _PREFIJO_IP_ERRONEO_RE = re.compile(
     r"^(?:ip)[\s_:-]*(\d{1,3}(?:\.\d{1,3}){3})$", re.IGNORECASE
@@ -34,6 +35,7 @@ _CARACTERES_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\s]")
 _OPCIONES_FFMPEG_TCP = "rtsp_transport;tcp|stimeout;5000000|fflags;nobuffer"
 
 
+# --- Excepción de URL inválida y contenedor inmutable de fotograma capturado ---
 class URLCamaraInvalidaError(ValueError):
     """Excepción lanzada cuando el enlace de la cámara IP es inseguro o malformado."""
 
@@ -63,6 +65,7 @@ class FotogramaCapturado:
     frame_bgr: Optional[Any] = None
 
 
+# --- Normalización, sanitización y enmascaramiento de credenciales en enlaces RTSP/HTTP ---
 def _limpiar_host_y_puerto(hostport: str) -> str:
     """Valida el segmento host[:puerto] y corrige el prefijo accidental 'IP' antes de IPv4.
 
@@ -211,6 +214,7 @@ def enmascarar_url_camara(url: str) -> str:
     return f"{esquema}://{usuario}:***@{hostport}{ruta}"
 
 
+# --- Factoría OpenCV (FFmpeg TCP) y compresión de fotogramas a JPEG Base64 en CPU ---
 def _crear_video_capture_opencv(url_normalizada: str) -> Any:
     """Factoría por defecto que instancia cv2.VideoCapture sobre CPU con FFmpeg/TCP."""
     os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", _OPCIONES_FFMPEG_TCP)
@@ -283,6 +287,7 @@ def _codificar_frame_a_jpeg_b64(
         )
 
 
+# --- Capturador RTSP/HTTP con control de ciclo de vida, FPS suavizado y telemetría ---
 class CapturadorRTSP:
     """Gestiona el ciclo de vida de lectura continua de una cámara IP/RTSP sobre CPU.
 

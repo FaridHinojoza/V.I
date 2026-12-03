@@ -8,6 +8,7 @@
 
   var MAX_TARJETAS_SESION = 30;
 
+  // --- Utilidades de formato para track_id, fecha/hora local y tiempo de estancia ---
   function dosDigitos(valor) {
     var txt = String(Math.floor(Math.max(0, Number(valor) || 0)));
     return txt.length < 2 ? ("0" + txt) : txt;
@@ -63,6 +64,7 @@
     return (Number.isFinite(num) ? num.toFixed(1) : "0.0") + " segundos";
   }
 
+  // --- Controlador del panel lateral de alertas y modal visor de capturas .jpg ---
   function crearControladorAlertas(opciones) {
     var contenedorLista = opciones.contenedorLista;
     var estadoVacio = opciones.estadoVacio;
@@ -83,6 +85,7 @@
     var alertasPorId = {};
     var alertaAbierta = null;
 
+    // Gestión del modal ampliado (consulta a /api/alertas/{id}, cierre y descarga .jpg)
     function poblarModal(alerta) {
       var tiempoLocal = obtenerFechaHoraLocal(alerta);
       alertaAbierta = Object.assign({}, alerta, { nombre_archivo: tiempoLocal.archivo });
@@ -146,6 +149,7 @@
       document.body.removeChild(enlace);
     }
 
+    // Construcción segura de tarjetas DOM (sin innerHTML) e inserción en la lista de alertas
     function crearTarjetaAlerta(alerta) {
       var card = document.createElement("article");
       card.className = "alerta-card";

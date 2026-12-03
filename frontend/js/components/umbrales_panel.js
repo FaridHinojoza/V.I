@@ -5,6 +5,7 @@
 (function () {
   "use strict";
 
+  // --- Mapeo y normalización de rangos válidos (5..60 s y sensibilidad Baja/Media/Alta) ---
   var NIVEL_A_TEXTO = { 1: "baja", 2: "media", 3: "alta" };
   var NIVEL_A_ETIQUETA = { 1: "Baja", 2: "Media", 3: "Alta" };
   var TEXTO_A_NIVEL = { baja: 1, media: 2, alta: 3 };
@@ -25,6 +26,7 @@
     return 2;
   }
 
+  // --- Controlador del panel de umbrales: sincronización con sliders y envío por WebSocket ---
   function crearControladorUmbrales(opciones) {
     var inputTiempo = opciones.inputTiempo;
     var labelTiempo = opciones.labelTiempo;
@@ -123,6 +125,7 @@
     establecerFeedback("Umbrales activos: " + textoResumen(activos.tiempo, activos.nivel), "");
     reflejarEstadoBotones();
 
+    // Interfaz pública usada por monitoreo.js ante conexión, confirmación o error del servidor
     return {
       habilitarParaSesion: function () {
         sesionActiva = true;

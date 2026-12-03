@@ -5,6 +5,7 @@
   var form = VI.byId("registro-form");
   var submit = VI.byId("registro-submit");
 
+  // --- Mapeo de errores del servidor (duplicados 409, validación 400/422) ---
   function serverErrorDetail(res) {
     if (res.status === 409) {
       return typeof res.data.detail === "string"
@@ -20,6 +21,7 @@
     return "No fue posible registrar el usuario en este momento. Intente más tarde.";
   }
 
+  // --- Validación del formulario de registro y alta en /api/auth/registro ---
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     VI.hideAlert("registro");

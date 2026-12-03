@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
 
 
+# --- Dependencias internas: resolución de GestorSesionUnica y extracción segura de Bearer JWT ---
 def get_gestor_sesion(request: Request) -> GestorSesionUnica:
     """Resolve GestorSesionUnica from app.state with lazy fallback for non-lifespan tests."""
     gestor = getattr(request.app.state, "gestor_sesion", None)
@@ -102,6 +103,7 @@ def _sanitize_validation_errors(exc: ValidationError) -> list[dict[str, object]]
     ]
 
 
+# --- Registro directo de usuarios y autenticación con sesión única ---
 @router.post(
     "/registro",
     response_model=RegistroResponse,
@@ -175,6 +177,7 @@ def login(
     )
 
 
+# --- Cierre de sesión (soporta Bearer header y sendBeacon) y verificación de token ---
 @router.post("/logout", response_model=LogoutResponse)
 async def logout(
     request: Request,
@@ -291,6 +294,7 @@ def verificar_sesion(
     return VerificarResponse(valido=True, usuario=usuario)
 
 
+# --- Recuperación de contraseña en 2 pasos (solicitud de código y actualización) ---
 @router.post(
     "/recuperar",
     response_model=RecuperarSolicitarResponse | RecuperarActualizarResponse,

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
+# --- Rutas por defecto y secretos placeholder rechazados en producción ---
 _DEFAULT_ENV_PATH = Path(__file__).resolve().parent.parent.parent.parent / ".env"
 _PLACEHOLDER_JWT_SECRETS = frozenset(
     {
@@ -17,6 +18,7 @@ _PLACEHOLDER_JWT_SECRETS = frozenset(
 )
 
 
+# --- Carga manual del archivo .env y parseo seguro de variables numéricas ---
 def _strip_inline_comment(raw: str) -> str:
     """Elimina comentarios '#' en línea preservando literales entrecomillados."""
     in_single = False
@@ -101,6 +103,7 @@ def _parse_float(name: str, default: float, min_val: float, max_val: float) -> f
     return parsed
 
 
+# --- Modelo inmutable de configuración del sistema (Settings) ---
 @dataclass(frozen=True)
 class Settings:
     """Ajustes de configuración fuertemente tipados para el Sistema V.I."""
@@ -126,6 +129,7 @@ class Settings:
     yolo_imgsz_max: int = 640
     roi_padding_pct: float = 0.15
 
+    # Alias en MAYÚSCULAS para compatibilidad con módulos que consultan nombres estilo .env
     @property
     def MONGO_URI(self) -> str:
         return self.mongo_uri
@@ -223,6 +227,7 @@ class Settings:
 Config = Settings
 
 
+# --- Fábrica que lee el entorno y construye la instancia de Settings ---
 def get_settings(env_path: Optional[Path] = None) -> Settings:
     """Carga la configuración del sistema desde el entorno o archivo .env."""
     load_dotenv_file(env_path)

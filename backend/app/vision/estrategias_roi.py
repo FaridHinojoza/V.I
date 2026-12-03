@@ -28,6 +28,7 @@ _IMGSZ_MAXIMO_DEFAULT: int = 640
 _CLASE_PERSONA_COCO: int = 0
 
 
+# --- Geometría del recorte ROI y utilidades de resolución dinámica (múltiplo de 32) ---
 @dataclass(frozen=True)
 class RecorteEspacialROI:
     """Geometría en píxeles del recorte rectangular expandido (RNF-02) sobre el fotograma.
@@ -145,6 +146,7 @@ def recortar_region_imagen(imagen: Any, recorte: RecorteEspacialROI) -> Any:
         return imagen
 
 
+# --- Estrategia principal: recorte con margen RNF-02, inferencia en CPU y filtro Point-in-Polygon ---
 class EstrategiaCercoVirtual:
     """Estrategia de aislamiento espacial para detección sobre el cerco de 4 a 6 vértices.
 
@@ -244,6 +246,7 @@ class EstrategiaCercoVirtual:
             imgsz_optimo=imgsz_optimo,
         )
 
+    # Reproyección de coordenadas locales del recorte a globales [0..1] y filtrado dentro del polígono
     def _reproyectar_candidatos(
         self,
         cajas_crudas: Sequence[CajaDeteccionCruda],
@@ -308,6 +311,7 @@ class EstrategiaCercoVirtual:
         candidatos = self._reproyectar_candidatos(cajas_crudas, recorte, self._conf_min)
         return self._filtrar_en_poligono(candidatos, cerco)
 
+    # Flujo completo por cuadro: recorte ROI -> YOLO -> ByteTrack (opcional) -> filtrado en cerco
     def procesar(
         self,
         imagen: Any,
@@ -373,6 +377,7 @@ class EstrategiaCercoVirtual:
         )
 
 
+# --- Estrategia de línea base: procesa el 100 % del fotograma para comparar costo computacional ---
 class EstrategiaEscenaCompleta:
     """Estrategia de referencia que procesa el 100 % del fotograma sin recorte espacial.
 
@@ -394,6 +399,7 @@ class EstrategiaEscenaCompleta:
         self._imgsz = calcular_imgsz_dinamico(imgsz, imgsz, imgsz_max=imgsz)
         self._conf_min = max(0.05, min(0.99, float(conf_min)))
 
+    # Flujo de línea base: inferencia sobre el fotograma completo (100 % del área)
     def procesar(
         self,
         imagen: Any,

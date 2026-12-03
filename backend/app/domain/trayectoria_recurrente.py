@@ -23,6 +23,7 @@ import math
 from typing import Any, Deque, Dict, Mapping, Optional, Sequence, Set, Tuple, Union
 
 
+# --- Niveles de sensibilidad y perfiles geométricos precalibrados (Baja / Media / Alta) ---
 class NivelSensibilidadTrayectoria(str, Enum):
     """Niveles de sensibilidad configurables para trayectoria recurrente (US-06 / RF-09).
 
@@ -137,6 +138,7 @@ PERFILES_SENSIBILIDAD_TRAYECTORIA: Mapping[
 }
 
 
+# --- Resultado inmutable del análisis geométrico de una trayectoria ---
 @dataclass(frozen=True)
 class ResultadoTrayectoria:
     """Resumen geométrico inmutable del recorrido de un peatón dentro del cerco.
@@ -169,6 +171,7 @@ class ResultadoTrayectoria:
         }
 
 
+# --- Funciones geométricas puras: distancia, grilla de revisitas e índice de rectitud ---
 def _distancia_euclidiana(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
     """Calcula la distancia euclidiana 2D entre dos puntos normalizados."""
     return math.hypot(p2[0] - p1[0], p2[1] - p1[1])
@@ -272,6 +275,7 @@ def evaluar_puntos_trayectoria(
     )
 
 
+# --- Gestor con estado en RAM de historiales filtrados por track_id ---
 class AnalizadorTrayectoriaRecurrente:
     """Gestiona historiales filtrados en RAM y evalúa recurrencia por `track_id` (US-06).
 

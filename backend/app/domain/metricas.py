@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 
+# --- Objeto de valor inmutable para las 8 métricas computacionales del sistema ---
 @dataclass(frozen=True)
 class MetricasOperativas:
     """Representa las 8 métricas computacionales instantáneas o promediadas del sistema V.I.
@@ -41,6 +42,7 @@ class MetricasOperativas:
     peatones: int = 0
     alertas: int = 0
 
+    # Inicialización en cero y serialización redondeada para el contrato WebSocket
     @classmethod
     def iniciales(cls) -> MetricasOperativas:
         """Construye un estado en cero para el arranque o reinicio de una sesión."""

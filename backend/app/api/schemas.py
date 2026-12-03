@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
+# --- Expresiones regulares de formato y patrones bloqueados (NoSQLi, XSS y SQLi) ---
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _USUARIO_RE = re.compile(r"^[A-Za-z0-9_.-]{2,50}$", re.ASCII)
 _EMAIL_RE = re.compile(
@@ -45,6 +46,7 @@ _SQLI_RE = re.compile(
 )
 
 
+# --- Validadores reutilizables de sanitización para usuario, correo y contraseña ---
 def _assert_no_control_chars(value: str, field_name: str) -> None:
     if _CONTROL_CHAR_RE.search(value):
         raise ValueError(
@@ -140,6 +142,7 @@ def _validate_password_value(
     return value
 
 
+# --- Esquemas de entrada (Request) para autenticación, registro y recuperación ---
 class LoginRequest(BaseModel):
     """Esquema para POST /api/auth/login."""
 
@@ -271,6 +274,7 @@ RecuperarRequest = Annotated[
 ]
 
 
+# --- Esquemas de salida (Response) para autenticación, salud del sistema y alertas ---
 class LoginResponse(BaseModel):
     token: str
     usuario: str

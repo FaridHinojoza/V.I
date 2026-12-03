@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/alertas", tags=["Alertas y Capturas"])
 
 
+# --- Dependencias internas: resolución del servicio y validación de propietario autenticado ---
 def _get_servicio_alertas(request: Request) -> ServicioAlertas:
     """Resuelve `ServicioAlertas` desde app.state o lo construye sobre el repositorio activo."""
     servicio: Optional[ServicioAlertas] = getattr(request.app.state, "servicio_alertas", None)
@@ -62,6 +63,7 @@ def _resolver_usuario_autenticado(
     return username, usuario_id
 
 
+# --- Endpoints REST: listado filtrado y detalle individual con captura .jpg ---
 @router.get("", response_model=ListadoAlertasResponse)
 def listar_alertas(
     motivo: Optional[str] = Query(default=None, max_length=120),

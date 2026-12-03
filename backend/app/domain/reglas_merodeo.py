@@ -28,6 +28,7 @@ from backend.app.domain.trayectoria_recurrente import (
 )
 
 
+# --- Motivos de alerta y configuración validada de umbrales de merodeo ---
 class MotivoAlertaMerodeo(str, Enum):
     """Motivos oficiales de confirmación de merodeo (Requisitos_Sistema_VI Tabla 9)."""
 
@@ -87,6 +88,7 @@ class UmbralesMerodeo:
         }
 
 
+# --- Estructuras inmutables de salida (por peatón y consolidadas del fotograma) ---
 @dataclass(frozen=True)
 class EstadoPeatonMerodeo:
     """Instantánea inmutable del análisis de merodeo de un peatón dentro del cerco."""
@@ -158,6 +160,7 @@ class ResultadoEvaluacionMerodeo:
         }
 
 
+# --- Estado interno en RAM por track_id y verificación geométrica de inclusión ---
 class _RegistroPeatonEnCerco:
     """Estado mutable interno en RAM de un peatón mientras permanece en vigilancia."""
 
@@ -195,6 +198,7 @@ def peaton_dentro_del_cerco(
     return cerco.punto_dentro(pies_x, pies_y) or cerco.punto_dentro(cx, cy)
 
 
+# --- Motor de reglas de merodeo: temporizadores, recurrencia y máquina de estados ---
 class EvaluadorMerodeo:
     """Motor de reglas de merodeo aislado por sesión o corrida experimental (US-06 / RF-09).
 
@@ -258,6 +262,7 @@ class EvaluadorMerodeo:
         self._analizador.reiniciar()
         self._alertas_confirmadas_sesion = 0
 
+    # Gestión interna de pistas en memoria y evaluación individual por peatón
     def _purgar_pistas_expiradas(
         self,
         ids_presentes_en_cerco: set[int],
@@ -342,6 +347,7 @@ class EvaluadorMerodeo:
         )
         return estado, es_nueva_alerta
 
+    # Ciclo principal de evaluación por fotograma: actualiza estados y transiciona el cerco
     def evaluar(
         self,
         cerco: CercoVirtualEnMemoria,

@@ -21,6 +21,7 @@ from backend.app.application.servicio_alertas import ServicioAlertas
 from backend.app.core.config import Settings, get_settings
 from backend.app.infrastructure.repositorio_mongodb import RepositorioMongoDB
 
+# --- Rutas estáticas y política de seguridad de contenido (CSP) ---
 FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 
 _CSP_POLICY = (
@@ -33,6 +34,7 @@ _CSP_POLICY = (
 )
 
 
+# --- Utilidades internas de logging y entrega de vistas HTML ---
 def _configure_logging(log_level: str) -> None:
     level = getattr(logging, log_level.upper(), logging.INFO)
     root_logger = logging.getLogger()
@@ -55,6 +57,7 @@ def _serve_html_page(filename: str) -> Response:
     )
 
 
+# --- Fábrica principal de la aplicación FastAPI ---
 def create_app(
     settings: Optional[Settings] = None,
     repositorio: Optional[RepositorioMongoDB] = None,
@@ -62,6 +65,7 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the Sistema V.I FastAPI application."""
 
+    # Ciclo de vida (arranque y apagado): valida secretos, conecta MongoDB y crea servicios compartidos
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
         active_settings = settings if settings is not None else get_settings()
@@ -118,6 +122,7 @@ def create_app(
     if gestor is not None:
         fastapi_app.state.gestor_sesion = gestor
 
+    # Middleware HTTP: inyecta cabeceras de seguridad (CSP, X-Frame-Options, no-store en auth)
     @fastapi_app.middleware("http")
     async def security_headers_middleware(request: Request, call_next) -> Response:
         response = await call_next(request)
@@ -132,6 +137,7 @@ def create_app(
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    # Manejador de errores de validación: sanitiza la respuesta 422 sin exponer detalles internos
     @fastapi_app.exception_handler(RequestValidationError)
     async def sanitized_validation_exception_handler(
         request: Request, exc: RequestValidationError
@@ -146,10 +152,12 @@ def create_app(
         ]
         return JSONResponse(status_code=422, content={"detail": sanitized_errors})
 
+    # Registro de routers de la API (autenticación, alertas y WebSocket de monitoreo)
     fastapi_app.include_router(auth_router)
     fastapi_app.include_router(alertas_router)
     fastapi_app.include_router(monitoreo_router)
 
+    # Endpoint de salud y rutas de vistas HTML + archivos estáticos del frontend
     @fastapi_app.get("/api/health", response_model=HealthResponse, tags=["Sistema"])
     def health_check() -> HealthResponse:
         return HealthResponse(status="ok")

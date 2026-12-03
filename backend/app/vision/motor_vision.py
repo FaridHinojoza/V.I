@@ -27,6 +27,7 @@ from backend.app.domain.reglas_merodeo import (
 from backend.app.vision.estrategias_roi import EstrategiaCercoVirtual
 
 
+# --- Resultado unificado por cuadro (detecciones ROI + seguimiento + estado de merodeo) ---
 @dataclass(frozen=True)
 class ResultadoAnalisisCuadro:
     """Resultado unificado de detección, seguimiento ByteTrack y evaluación de merodeo.
@@ -133,6 +134,7 @@ class ResultadoAnalisisCuadro:
         return payload
 
 
+# --- Orquestador del pipeline completo: ROI/YOLO -> ByteTrack -> EvaluadorMerodeo ---
 class MotorVisionYMerodeo:
     """Orquesta YOLO + ByteTrack + EvaluadorMerodeo sobre el cerco virtual de una sesión."""
 

@@ -23,6 +23,7 @@ from backend.app.domain.ports import DeteccionPeaton
 _CLASE_PERSONA_COCO: int = 0
 
 
+# --- Métricas de solapamiento (IoU), afinidad espacial y emparejamiento 1-a-1 ---
 def calcular_iou_normalizado(
     caja_a: Tuple[float, float, float, float],
     caja_b: Tuple[float, float, float, float],
@@ -139,6 +140,7 @@ def _emparejar_bipartito_codicioso(
     return emparejados, pistas_libres, dets_libres
 
 
+# --- Filtro de Kalman 8D de velocidad constante para predecir y suavizar cada caja ---
 class _FiltroKalmanCaja2D:
     """Filtro de Kalman de velocidad constante en espacio normalizado `[cx, cy, w, h]`."""
 
@@ -209,6 +211,7 @@ class _FiltroKalmanCaja2D:
         return (x1, y1, x2, y2)
 
 
+# --- Estado interno en RAM de un peatón rastreado (Kalman + historial de trayectoria) ---
 class _PistaRastreada:
     """Estado interno en memoria de un peatón seguido por ByteTrack."""
 
@@ -256,6 +259,7 @@ class _PistaRastreada:
         )
 
 
+# --- Motor ByteTrack por sesión: asociación en 2 pasadas (alta y baja confianza) ---
 class RastreadorByteTrack:
     """Rastreador ByteTrack aislado por sesión o evaluación experimental sobre CPU (US-05).
 

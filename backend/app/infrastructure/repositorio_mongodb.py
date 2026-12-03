@@ -16,6 +16,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 from backend.app.core.config import get_settings
 
 
+# --- Adaptador de persistencia sobre las 3 colecciones cerradas de MongoDB (usuarios, alertas, evaluaciones) ---
 class RepositorioMongoDB:
     """Encapsula las colecciones de MongoDB y operaciones atómicas de persistencia."""
 
@@ -74,6 +75,7 @@ class RepositorioMongoDB:
                 f"bcrypt_rounds debe ser un entero entre 4 y 31, se recibió: {self._bcrypt_rounds!r}"
             )
 
+        # Inicialización del cliente PyMongo y referencias a las 3 colecciones del sistema
         if client is None:
             self._client = MongoClient(
                 self.uriConexion,

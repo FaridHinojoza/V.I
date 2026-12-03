@@ -13,6 +13,7 @@ from enum import Enum
 from typing import Any, List, Optional, Sequence, Tuple
 
 
+# --- Estados del cerco (máquina de estados) y excepción de dominio ---
 class EstadoCerco(str, Enum):
     """Estados del cerco virtual según la máquina de estados RF-12."""
 
@@ -25,6 +26,7 @@ class CercoInvalidoError(Exception):
     """Excepción de dominio lanzada ante transgresiones de la geometría del cerco."""
 
 
+# --- Entidad principal: polígono dinámico de 4 a 6 vértices en memoria ---
 class CercoVirtualEnMemoria:
     """Representa el cerco virtual dinámico mantenido exclusivamente en memoria de sesión."""
 
@@ -70,6 +72,7 @@ class CercoVirtualEnMemoria:
             raise ValueError(f"Estado de cerco inválido: {nuevo_estado!r}")
         self._estado = nuevo_estado
 
+    # Definición, validación de rango [4..6] y limpieza de vértices normalizados
     def definir_vertices(self, vertices: Sequence[Any]) -> None:
         """Valida y asigna los vértices normalizados del cerco virtual (RF-05 / CP-03).
 
@@ -134,6 +137,7 @@ class CercoVirtualEnMemoria:
         self._vertices = []
         self._estado = EstadoCerco.NORMAL
 
+    # Cálculos geométricos puros: área (Shoelace), punto en polígono (Ray-casting) y bounding box
     def calcular_porcentaje_area(self) -> float:
         """Calcula el porcentaje de área que cubre el polígono frente a la escena completa (RF-11).
 
@@ -207,6 +211,7 @@ class CercoVirtualEnMemoria:
         ys = [pt[1] for pt in self._vertices]
         return (min(xs), min(ys), max(xs), max(ys))
 
+    # Serialización del estado del cerco para envío por WebSocket
     def to_dict(self) -> dict[str, Any]:
         """Serializa el estado del cerco para comunicación WebSocket hacia el cliente."""
         return {

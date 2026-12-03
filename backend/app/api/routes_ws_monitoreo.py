@@ -54,6 +54,7 @@ _INTERVALO_FRAME_RTSP_SEG = 0.055
 _INTERVALO_MIN_YOLO_RTSP_SEG = 0.20
 
 
+# --- Utilidades de envío seguro por WebSocket y factorías de dependencias por sesión ---
 def _ahora_iso() -> str:
     """Devuelve la marca de tiempo actual en formato ISO-8601 UTC."""
     return datetime.now(timezone.utc).isoformat()
@@ -143,6 +144,7 @@ def _obtener_servicio_alertas_ws(websocket: WebSocket) -> Optional[ServicioAlert
     return None
 
 
+# --- Persistencia automática de alertas confirmadas (.jpg en MongoDB) y notificación en vivo ---
 async def _persistir_y_emitir_alertas(
     websocket: WebSocket,
     envio_lock: asyncio.Lock,
@@ -183,6 +185,7 @@ async def _persistir_y_emitir_alertas(
         )
 
 
+# --- Gestor de sesión RTSP: captura continua, inferencia asíncrona con backpressure y telemetría ---
 class _GestorStreamRTSPSesion:
     """Administra captura RTSP, seguimiento ByteTrack, merodeo (US-06) y las 8 métricas."""
 
@@ -419,6 +422,7 @@ class _GestorStreamRTSPSesion:
             await asyncio.to_thread(capturador.detener)
 
 
+# --- Validación de token JWT de sesión única al abrir el canal WebSocket ---
 async def _validar_sesion_ws(
     websocket: WebSocket, token: Optional[str]
 ) -> Optional[dict[str, Any]]:
@@ -452,6 +456,7 @@ async def _validar_sesion_ws(
     return {"usuario": usuario}
 
 
+# --- Manejadores de eventos del cliente: cámara local, cerco virtual y ajuste de umbrales ---
 async def _manejar_procesar_frame(
     websocket: WebSocket,
     envio_lock: asyncio.Lock,
@@ -672,6 +677,7 @@ async def _manejar_actualizar_umbrales(
         )
 
 
+# --- Despachador central que enruta cada mensaje JSON entrante según su campo 'tipo' ---
 async def _despachar_evento_ws(
     websocket: WebSocket,
     envio_lock: asyncio.Lock,
@@ -779,6 +785,7 @@ async def _despachar_evento_ws(
     )
 
 
+# --- Endpoint principal WebSocket /ws/monitoreo: ciclo de vida completo de la sesión ---
 @router.websocket("/ws/monitoreo")
 async def websocket_monitoreo(
     websocket: WebSocket,

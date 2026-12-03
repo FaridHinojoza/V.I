@@ -21,6 +21,7 @@ from backend.app.infrastructure.repositorio_mongodb import RepositorioMongoDB
 
 logger = logging.getLogger(__name__)
 
+# --- Constantes de validación de seguridad y caché de hash ficticio (mitigación de timing attacks) ---
 _ALLOWED_JWT_ALGORITHMS = frozenset({"HS256", "HS384", "HS512"})
 _CODIGO_RE = re.compile(r"^[0-9]{6}$", re.ASCII)
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
@@ -30,6 +31,7 @@ _DUMMY_HASH_LOCK = threading.Lock()
 _DUMMY_HASHES_BY_ROUNDS: dict[int, bytes] = {}
 
 
+# --- Jerarquía de excepciones de dominio para autenticación y recuperación ---
 class AuthError(Exception):
     """Base domain exception for authentication and recovery errors."""
 
@@ -81,6 +83,7 @@ def _get_dummy_bcrypt_hash(rounds: int) -> bytes:
         return cached
 
 
+# --- Servicio principal: registro, sesión única JWT y recuperación por código SMTP ---
 class GestorSesionUnica:
     """Manages non-recurrent single-session JWTs and 2-step password recovery."""
 
@@ -171,6 +174,7 @@ class GestorSesionUnica:
     # ------------------------------------------------------------------
     # US-01 / US-11 Core Methods
     # ------------------------------------------------------------------
+    # Registro directo de cuentas nuevas sin roles jerárquicos (US-11 / RF-17)
     def registrarUsuario(
         self,
         usuario: str,
@@ -235,6 +239,7 @@ class GestorSesionUnica:
                 "El usuario o correo electrónico ya se encuentra registrado."
             ) from exc
 
+    # Inicio, verificación y cierre de sesión única no recurrente con bloqueo atómico en MongoDB
     def iniciarSesionUnica(self, usuario: str, clave: str) -> str:
         """Authenticate operator and acquire atomic single-session lock."""
         if (
@@ -362,6 +367,7 @@ class GestorSesionUnica:
             self.sesionActivaToken = ""
         return cleared
 
+    # Recuperación de contraseña en 2 pasos: envío de código de 6 dígitos y actualización con Bcrypt
     def enviarCodigoRecuperacion(self, correo: str) -> str:
         """Generate and persist a 6-digit CSPRNG code and deliver via SMTP or log."""
         user_doc = self._lookup_user_by_email(correo)

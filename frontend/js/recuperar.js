@@ -6,6 +6,7 @@
   var paso2 = VI.byId("paso-2");
   var correoActual = "";
 
+  // --- Navegación entre Paso 1 (solicitar código) y Paso 2 (nueva contraseña) ---
   function goToStep(step) {
     var second = step === 2;
     paso1.hidden = second;
@@ -29,6 +30,7 @@
     return fallbackTitle;
   }
 
+  // --- Paso 1: solicitud y reenvío del código temporal de 6 dígitos ---
   function solicitarCodigo(button, onSuccess) {
     VI.hideAlert("paso1");
     var correo = VI.byId("correo").value;
@@ -73,6 +75,7 @@
       .then(function () { button.disabled = false; });
   });
 
+  // --- Paso 2: validación del código y actualización de contraseña en el servidor ---
   paso2.addEventListener("submit", function (event) {
     event.preventDefault();
     VI.hideAlert("paso2");

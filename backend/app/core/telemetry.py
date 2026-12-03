@@ -23,11 +23,13 @@ from typing import Any, Callable, Deque, Optional, Tuple
 
 from backend.app.domain.metricas import MetricasOperativas
 
+# --- Parámetros de ventanas temporales y suavizado exponencial (EMA) ---
 _VENTANA_BANDA_SEG: float = 2.0
 _CACHE_GPU_SEG: float = 2.5
 _ALPHA_EMA_FPS: float = 0.25
 
 
+# --- Sonda opcional de GPU sin dependencias CUDA (retorna 0.0 % en entornos CPU-only) ---
 class _SondaGPUOpcional:
     """Consulta no obligatoria de utilización de GPU respetando estrictamente RNF-01.
 
@@ -83,6 +85,7 @@ class _SondaGPUOpcional:
             return self._ultimo_valor
 
 
+# --- Monitor de telemetría de recursos, FPS y ancho de banda por sesión ---
 class MonitorTelemetriaProceso:
     """Recolector thread-safe de recursos de proceso, FPS y ancho de banda por sesión."""
 
@@ -125,6 +128,7 @@ class MonitorTelemetriaProceso:
             self._inicio_ventana_banda = 0.0
             self._eventos_bytes.clear()
 
+    # Registro de fotogramas (FPS con media móvil) y bytes de red (KB/s en ventana deslizante)
     def registrar_fotograma(self, timestamp: Optional[float] = None) -> float:
         """Registra la finalización de un fotograma y actualiza los FPS suavizados.
 
@@ -181,6 +185,7 @@ class MonitorTelemetriaProceso:
             self._purgar_ventana_antigua(ahora)
             return self._calcular_kbs_interno(ahora)
 
+    # Lectura de CPU/RAM con psutil y consolidación de las 8 métricas operativas
     def leer_cpu_ram_gpu(self) -> Tuple[float, float, float]:
         """Mide de forma no bloqueante (% CPU, MB RAM, % GPU) del servidor.
 

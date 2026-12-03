@@ -5,6 +5,7 @@
 (function () {
   "use strict";
 
+  // --- Cálculo de área (Shoelace) y renderizado de cajas YOLO + trayectorias ByteTrack ---
   function calcularAreaShoelace(pts) {
     if (!pts || pts.length < 4) { return 0.0; }
     var n = pts.length;
@@ -84,6 +85,7 @@
     }
   }
 
+  // --- Controlador interactivo del cerco virtual (4 a 6 vértices) y semáforo de estados ---
   function crearControladorCerco(opciones) {
     var canvasElement = opciones.canvasElement;
     var btnDibujarCerco = opciones.btnDibujarCerco;
@@ -105,6 +107,7 @@
     var arrastrandoIdx = null;
     var estadoVisualCerco = "verde";
 
+    // Paleta semántica (verde/amarillo/rojo) y renderizado completo del lienzo HTML5 Canvas
     function normalizarEstadoCerco(valor) {
       if (typeof valor !== "string") { return null; }
       var limpio = valor.trim().toLowerCase();
@@ -209,6 +212,7 @@
       }
     }
 
+    // Conversión de coordenadas del mouse, cierre del polígono [4..6] y limpieza en memoria
     function sincronizarDimensiones() {
       if (!canvasElement) { return; }
       var rect = canvasElement.getBoundingClientRect();
@@ -307,6 +311,7 @@
       }
     }
 
+    // Eventos de botones de herramientas y arrastre de vértices en vivo sobre el canvas
     if (btnDibujarCerco) {
       btnDibujarCerco.addEventListener("click", function () {
         sincronizarDimensiones();
@@ -436,6 +441,7 @@
 
     window.addEventListener("resize", sincronizarDimensiones);
 
+    // Interfaz pública del controlador expuesta hacia monitoreo.js
     return {
       sincronizarDimensiones: sincronizarDimensiones,
       limpiar: limpiar,

@@ -26,6 +26,7 @@ _CLASE_PERSONA_COCO: int = 0
 _MAX_FRAME_BYTES: int = 8 * 1024 * 1024  # Límite defensivo de 8 MB por fotograma en RAM
 
 
+# --- Contenedor matricial en RAM y decodificador de fotogramas Base64 (OpenCV / fallback) ---
 class FrameInvalidoError(Exception):
     """Excepción lanzada cuando un fotograma Base64 está vacío, corrupto o excede límites."""
 
@@ -201,6 +202,7 @@ def decodificar_frame_base64(
     raise FrameInvalidoError("El buffer binario no corresponde a un formato JPEG o PNG válido.")
 
 
+# --- Adaptador Singleton de Ultralytics YOLO forzado a CPU y clase persona (COCO 0) ---
 class DetectorYOLOCPU:
     """Adaptador Singleton para detección de peatones con Ultralytics YOLO en CPU y RAM.
 
@@ -270,6 +272,7 @@ class DetectorYOLOCPU:
         """Metadatos de la última invocación de inferencia (para auditoría de CPU/clases)."""
         return dict(self._ultimo_llamado_kwargs)
 
+    # Carga perezosa del modelo en RAM e inferencia sincronizada con compute_lock
     def _cargar_modelo_si_necesario(self) -> Any:
         """Carga perezosamente el modelo Ultralytics YOLO en memoria RAM sobre CPU."""
         if self._modelo_yolo is not None:

@@ -25,6 +25,7 @@ _BGR_BLANCO = (247, 250, 250)
 _BGR_TRAYECTORIA = (0, 78, 245)
 
 
+# --- Preparación del lienzo BGR y superposición visual del cerco, trayectoria y etiqueta ---
 def _preparar_lienzo_bgr(imagen: Any) -> np.ndarray:
     """Normaliza la entrada a una copia editable BGR uint8 de al menos 320x240."""
     if isinstance(imagen, np.ndarray) and imagen.ndim == 3 and imagen.shape[2] >= 3:
@@ -125,6 +126,7 @@ def _dibujar_trayectoria_y_caja(
     )
 
 
+# --- Punto de entrada: genera la imagen .jpg anotada y la devuelve como Data URI Base64 ---
 def generar_captura_alerta_jpg(
     imagen: Any,
     cerco: CercoVirtualEnMemoria,

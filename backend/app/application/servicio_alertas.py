@@ -24,6 +24,7 @@ from backend.app.vision.captura_alerta import generar_captura_alerta_jpg
 
 logger = logging.getLogger(__name__)
 
+# --- Zona horaria local y utilidades de serialización/nombrado de evidencias .jpg ---
 try:
     _ZONA_LOCAL_SISTEMA = ZoneInfo("America/Guayaquil")
 except ZoneInfoNotFoundError:
@@ -83,6 +84,7 @@ def serializar_alerta_documento(
     return resultado
 
 
+# --- Servicio de aplicación para persistir y consultar alertas vinculadas a usuario_id ---
 class ServicioAlertas:
     """Orquesta generación de evidencias .jpg, persistencia en MongoDB y consultas seguras."""
 
@@ -102,6 +104,7 @@ class ServicioAlertas:
             return ObjectId(raw_id)
         return None
 
+    # Generación de captura anotada y guardado automático en MongoDB al confirmarse merodeo
     def registrar_alertas_confirmadas(
         self,
         *,
@@ -157,6 +160,7 @@ class ServicioAlertas:
 
         return guardadas
 
+    # Consultas de historial y detalle individual aisladas por usuario propietario
     def listar_alertas_usuario(
         self,
         usuario_id: ObjectId,

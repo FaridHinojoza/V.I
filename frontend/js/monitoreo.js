@@ -36,6 +36,7 @@
 
   var ESQUEMA_CAMARA_RE = /^(?:rtsp|rtsps|http|https):\/\/[^\s<>]+$/i;
 
+  // --- Verificación de sesión activa y utilidades de actualización de las 8 métricas en el DOM ---
   function goToLogin() {
     VI.clearToken();
     window.location.replace("/login");
@@ -118,6 +119,7 @@
     actualizarCeldaMetrica("metric-conteo", "0 / 0");
   }
 
+  // --- Instanciación de controladores modulares (cerco canvas, umbrales y panel de alertas) ---
   var cercoCtrl = window.VICerco.crearControladorCerco({
     canvasElement: canvasElement,
     btnDibujarCerco: VI.byId("dibujar-cerco"),
@@ -268,6 +270,7 @@
     };
   }
 
+  // Despachador de mensajes entrantes del servidor (video RTSP, detecciones, alertas y telemetría)
   function procesarMensajeServidor(data) {
     if (!data || !data.tipo) { return; }
 

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 
+# --- Objetos de valor de detección (coordenadas crudas, normalizadas y resultado ROI) ---
 @dataclass(frozen=True)
 class CajaDeteccionCruda:
     """Caja delimitadora en coordenadas de píxeles locales del tensor o recorte analizado.
@@ -151,6 +152,7 @@ class ResultadoDeteccionROI:
         }
 
 
+# --- Puertos (interfaces Protocol) para desacoplar el dominio del detector y el rastreador ---
 @runtime_checkable
 class IDetectorPeatones(Protocol):
     """Puerto de dominio para motores de detección de peatones sobre CPU y memoria RAM."""
