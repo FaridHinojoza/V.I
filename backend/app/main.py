@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.routes_alertas import router as alertas_router
 from backend.app.api.routes_auth import router as auth_router
+from backend.app.api.routes_evaluacion import router as evaluacion_router
 from backend.app.api.routes_ws_monitoreo import router as monitoreo_router
 from backend.app.api.schemas import HealthResponse
 from backend.app.application.gestor_sesion import GestorSesionUnica
@@ -28,6 +29,16 @@ _CSP_POLICY = (
     "script-src 'self'; "
     "style-src 'self'; "
     "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'"
+)
+
+_CSP_POLICY_EVALUACION = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "media-src 'self' blob:; "
     "connect-src 'self'; "
     "frame-ancestors 'none'"
 )
@@ -124,7 +135,11 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Content-Security-Policy"] = _CSP_POLICY
+        response.headers["Content-Security-Policy"] = (
+            _CSP_POLICY_EVALUACION
+            if request.url.path == "/evaluacion"
+            else _CSP_POLICY
+        )
         response.headers["Permissions-Policy"] = (
             "camera=(self), microphone=(), geolocation=()"
         )
@@ -148,6 +163,7 @@ def create_app(
 
     fastapi_app.include_router(auth_router)
     fastapi_app.include_router(alertas_router)
+    fastapi_app.include_router(evaluacion_router)
     fastapi_app.include_router(monitoreo_router)
 
     @fastapi_app.get("/api/health", response_model=HealthResponse, tags=["Sistema"])
@@ -173,6 +189,10 @@ def create_app(
     @fastapi_app.get("/monitoreo", include_in_schema=False)
     def page_monitoreo() -> Response:
         return _serve_html_page("monitoreo.html")
+
+    @fastapi_app.get("/evaluacion", include_in_schema=False)
+    def page_evaluacion() -> Response:
+        return _serve_html_page("evaluacion.html")
 
     fastapi_app.mount(
         "/static",
