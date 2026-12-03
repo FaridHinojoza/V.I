@@ -398,6 +398,14 @@
     });
   }
 
+  var tabHistorial = VI.byId("tab-historial");
+  if (tabHistorial) {
+    tabHistorial.addEventListener("click", function () {
+      navegandoInternamente = true;
+      window.location.href = "/historial";
+    });
+  }
+
   window.addEventListener("pagehide", function () {
     if (navegandoInternamente) { return; }
     var current = VI.getToken();

@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.app.api.routes_alertas import router as alertas_router
 from backend.app.api.routes_auth import router as auth_router
 from backend.app.api.routes_evaluacion import router as evaluacion_router
+from backend.app.api.routes_reportes import router as reportes_router
 from backend.app.api.routes_ws_monitoreo import router as monitoreo_router
 from backend.app.api.schemas import HealthResponse
 from backend.app.application.gestor_sesion import GestorSesionUnica
@@ -164,6 +165,7 @@ def create_app(
     fastapi_app.include_router(auth_router)
     fastapi_app.include_router(alertas_router)
     fastapi_app.include_router(evaluacion_router)
+    fastapi_app.include_router(reportes_router)
     fastapi_app.include_router(monitoreo_router)
 
     @fastapi_app.get("/api/health", response_model=HealthResponse, tags=["Sistema"])
@@ -193,6 +195,10 @@ def create_app(
     @fastapi_app.get("/evaluacion", include_in_schema=False)
     def page_evaluacion() -> Response:
         return _serve_html_page("evaluacion.html")
+
+    @fastapi_app.get("/historial", include_in_schema=False)
+    def page_historial() -> Response:
+        return _serve_html_page("historial.html")
 
     fastapi_app.mount(
         "/static",
