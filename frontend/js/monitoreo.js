@@ -7,6 +7,7 @@
   "use strict";
 
   var token = VI.getToken();
+  var navegandoInternamente = false;
   var mediaStream = null;
   var socket = null;
   var origenSeleccionado = "local"; // "local" | "rtsp"
@@ -616,8 +617,18 @@
     }
   });
 
+  var tabEvaluacion = VI.byId("tab-evaluacion");
+  if (tabEvaluacion) {
+    tabEvaluacion.addEventListener("click", function () {
+      navegandoInternamente = true;
+      detenerCamaraActiva();
+      window.location.href = "/evaluacion";
+    });
+  }
+
   window.addEventListener("pagehide", function () {
     detenerCamaraActiva();
+    if (navegandoInternamente) { return; }
     var current = VI.getToken();
     if (current) {
       releaseSession(current);
@@ -626,6 +637,7 @@
   });
 
   VI.byId("logout-button").addEventListener("click", function () {
+    navegandoInternamente = true;
     detenerCamaraActiva();
     var current = VI.getToken();
     VI.clearToken();

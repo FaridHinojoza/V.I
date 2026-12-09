@@ -328,3 +328,41 @@ class ListadoAlertasResponse(BaseModel):
 
     total: int
     alertas: list[AlertaDetalleResponse]
+
+
+class EvaluacionComparativaResponse(BaseModel):
+    """Resultado comparativo dual Con Cerco vs Escena Completa (US-09 / RF-15 / CP-07)."""
+
+    id: str
+    usuario_id: Union[str, None] = None
+    nombre_video: str
+    porcentaje_area_cerco: float
+    fps_con_cerco: float
+    fps_escena_completa: float
+    inferencia_ms_con_cerco: float
+    inferencia_ms_escena_completa: float
+    cpu_pct_con_cerco: float
+    cpu_pct_escena_completa: float
+    ram_mb_con_cerco: float
+    ram_mb_escena_completa: float
+    gpu_pct_con_cerco: float
+    gpu_pct_escena_completa: float
+    ancho_banda_kbs_con_cerco: float
+    ancho_banda_kbs_escena_completa: float
+    detecciones_con_cerco: int
+    detecciones_escena_completa: int
+    alertas_con_cerco: int
+    alertas_escena_completa: int
+    cuadros_procesados: int
+    ground_truth: dict[str, object]
+    fecha_evaluacion: str
+    fecha: str
+    hora: str
+    preview_anotado_jpg: str = ""
+
+
+class ListadoEvaluacionesResponse(BaseModel):
+    """Listado de evaluaciones comparativas del usuario autenticado."""
+
+    total: int
+    evaluaciones: list[EvaluacionComparativaResponse]
