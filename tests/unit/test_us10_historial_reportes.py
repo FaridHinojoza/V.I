@@ -282,14 +282,17 @@ def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
     # Figuras 14 y 15
     assert "Filtrar por motivo:" in html
     assert "Aplicar Filtro" in html
+    assert "Exportar CSV" in html
     assert "Exportar JSON" in html
+    assert 'id="btn-exportar-csv"' in html
+    assert 'id="btn-exportar-json"' in html
     assert "HISTORIAL DE ALERTAS DE MERODEO" in html
     assert "EVIDENCIA FOTOGRÁFICA" in html
     assert "Ninguna alerta seleccionada" in html
     assert "Detalle del Evento Seleccionado" in html
     assert "AMPLIAR CAPTURA" in html
     assert "VISOR DE EVIDENCIA FOTOGRÁFICA" in html
-    assert "/api/reportes/exportar?formato=json" in js
+    assert "/api/reportes/exportar?formato=" in js
 
     # Las 3 pestañas habilitadas en Monitoreo, Evaluación e Historial
     assert 'id="tab-historial"' in mon_html

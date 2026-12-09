@@ -12,6 +12,7 @@
 
   var selectMotivo = VI.byId("filtro-motivo");
   var btnAplicarFiltro = VI.byId("btn-aplicar-filtro");
+  var btnExportarCsv = VI.byId("btn-exportar-csv");
   var btnExportarJson = VI.byId("btn-exportar-json");
   var nodoError = VI.byId("hist-error");
   var badgeTotal = VI.byId("hist-total-badge");
@@ -209,18 +210,19 @@
       });
   }
 
-  function exportarReporteJson() {
+  function exportarReporte(formato) {
     mostrarError("");
+    var fmt = formato === "csv" ? "csv" : "json";
     var motivo = selectMotivo ? selectMotivo.value : "";
-    var url = "/api/reportes/exportar?formato=json" + (motivo ? ("&motivo=" + encodeURIComponent(motivo)) : "");
+    var url = "/api/reportes/exportar?formato=" + fmt + (motivo ? ("&motivo=" + encodeURIComponent(motivo)) : "");
 
     fetch(url, { headers: { "Authorization": "Bearer " + token } })
       .then(function (res) {
         if (res.status === 401) { goToLogin(); throw new Error("Sesión expirada."); }
-        if (!res.ok) { throw new Error("No se pudo exportar el reporte .json."); }
+        if (!res.ok) { throw new Error("No se pudo exportar el reporte ." + fmt + "."); }
         var disp = res.headers.get("Content-Disposition") || "";
         var match = /filename="([^"]+)"/i.exec(disp);
-        var filename = match ? match[1] : "reporte_vi.json";
+        var filename = match ? match[1] : ("reporte_vi." + fmt);
         return res.blob().then(function (blob) { return { blob: blob, filename: filename }; });
       })
       .then(function (archivo) {
@@ -234,12 +236,13 @@
         setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1000);
       })
       .catch(function (err) {
-        mostrarError(err.message || "Error al descargar el reporte .json.");
+        mostrarError(err.message || ("Error al descargar el reporte ." + fmt + "."));
       });
   }
 
   if (btnAplicarFiltro) { btnAplicarFiltro.addEventListener("click", cargarHistorial); }
-  if (btnExportarJson) { btnExportarJson.addEventListener("click", exportarReporteJson); }
+  if (btnExportarCsv) { btnExportarCsv.addEventListener("click", function () { exportarReporte("csv"); }); }
+  if (btnExportarJson) { btnExportarJson.addEventListener("click", function () { exportarReporte("json"); }); }
   if (btnAmpliar) {
     btnAmpliar.addEventListener("click", function () {
       if (alertaSeleccionada) { visorCtrl.abrirVisor(alertaSeleccionada); }

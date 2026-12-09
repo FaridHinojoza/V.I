@@ -30,6 +30,13 @@
   flex-wrap: wrap;
 }
 
+.hist-export-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
 .hist-filter-label {
   font-size: 14px;
   font-weight: 600;

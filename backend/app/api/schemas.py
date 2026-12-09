@@ -353,8 +353,17 @@ class EvaluacionComparativaResponse(BaseModel):
     detecciones_escena_completa: int
     alertas_con_cerco: int
     alertas_escena_completa: int
+    precision_con_cerco: float = 0.0
+    precision_escena_completa: float = 0.0
+    sensibilidad_con_cerco: float = 0.0
+    sensibilidad_escena_completa: float = 0.0
+    f1_score_con_cerco: float = 0.0
+    f1_score_escena_completa: float = 0.0
+    exactitud_con_cerco: float = 0.0
+    exactitud_escena_completa: float = 0.0
     cuadros_procesados: int
-    ground_truth: dict[str, object]
+    ground_truth_dataset: dict[str, object] = Field(default_factory=dict)
+    ground_truth: dict[str, object] = Field(default_factory=dict)
     fecha_evaluacion: str
     fecha: str
     hora: str

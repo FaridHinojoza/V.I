@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Modo Evaluación Experimental — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=1.6">
-  <link rel="stylesheet" href="/static/css/evaluacion.css?v=1.6">
+  <link rel="stylesheet" href="/static/css/styles.css?v=1.8">
+  <link rel="stylesheet" href="/static/css/evaluacion.css?v=1.8">
 </head>
 <body>
   <header class="top-nav">
@@ -33,6 +33,17 @@
         <input type="file" id="eval-input-mp4" accept=".mp4,video/mp4" class="hidden">
         <button class="btn btn-primary" type="button" id="btn-seleccionar-mp4">Seleccionar Video .MP4</button>
         <span class="badge-pill hidden" id="eval-estado-pill">Video cargado (100 %)</span>
+      </div>
+      <div class="eval-gt-bar" aria-label="Ground Truth del dataset público">
+        <span class="eval-gt-label">Ground Truth del dataset:</span>
+        <label class="eval-gt-field" for="gt-positivos">
+          <span>Merodeos reales (Positivos)</span>
+          <input class="text-input eval-gt-input" type="number" id="gt-positivos" min="0" max="10000" step="1" value="0">
+        </label>
+        <label class="eval-gt-field" for="gt-negativos">
+          <span>Peatones normales (Negativos)</span>
+          <input class="text-input eval-gt-input" type="number" id="gt-negativos" min="0" max="10000" step="1" value="0">
+        </label>
       </div>
       <p class="field-error" id="eval-error" hidden></p>
     </section>
@@ -117,6 +128,39 @@
               </tbody>
             </table>
           </div>
+          <div class="eval-table-wrap">
+            <table class="eval-table">
+              <thead>
+                <tr>
+                  <th>Métrica de Efectividad Operativa (4)</th>
+                  <th>Con Cerco</th>
+                  <th>Escena Completa</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="eval-metric-name">Precisión</td>
+                  <td class="eval-metric-val" id="res-prec-cerco">--</td>
+                  <td class="eval-metric-val" id="res-prec-completa">--</td>
+                </tr>
+                <tr>
+                  <td class="eval-metric-name">Sensibilidad (Recall)</td>
+                  <td class="eval-metric-val" id="res-rec-cerco">--</td>
+                  <td class="eval-metric-val" id="res-rec-completa">--</td>
+                </tr>
+                <tr>
+                  <td class="eval-metric-name">Puntaje F1</td>
+                  <td class="eval-metric-val" id="res-f1-cerco">--</td>
+                  <td class="eval-metric-val" id="res-f1-completa">--</td>
+                </tr>
+                <tr>
+                  <td class="eval-metric-name">Exactitud (Accuracy)</td>
+                  <td class="eval-metric-val" id="res-acc-cerco">--</td>
+                  <td class="eval-metric-val" id="res-acc-completa">--</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p class="eval-gt-note" id="eval-gt-note">
             Los resultados y registros de Ground Truth se guardan automáticamente en MongoDB local para extracción exclusiva en formato .json.
           </p>
@@ -126,7 +170,7 @@
     </div>
   </main>
 
-  <script src="/static/js/common.js?v=1.6"></script>
-  <script src="/static/js/evaluacion.js?v=1.6"></script>
+  <script src="/static/js/common.js?v=1.8"></script>
+  <script src="/static/js/evaluacion.js?v=1.8"></script>
 </body>
 </html>

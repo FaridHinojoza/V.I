@@ -27,6 +27,7 @@ import cv2
 import psutil
 
 from backend.app.domain.cerco_virtual import CercoVirtualEnMemoria
+from backend.app.domain.metricas import calcular_metricas_efectividad
 from backend.app.domain.ports import DeteccionPeaton, IDetectorPeatones
 from backend.app.domain.reglas_merodeo import EvaluadorMerodeo, UmbralesMerodeo
 from backend.app.infrastructure.repositorio_mongodb import RepositorioMongoDB
@@ -275,6 +276,10 @@ def serializar_evaluacion_documento(doc: dict[str, Any]) -> dict[str, Any]:
         fecha_utc = datetime.now(timezone.utc)
     fecha_local = fecha_utc.astimezone(_ZONA_LOCAL)
 
+    gt_dataset = doc.get("ground_truth_dataset")
+    if not isinstance(gt_dataset, dict):
+        gt_dataset = doc.get("ground_truth", {}) if isinstance(doc.get("ground_truth"), dict) else {}
+
     return {
         "id": str(doc.get("_id", "")),
         "usuario_id": str(doc["usuario_id"]) if doc.get("usuario_id") is not None else None,
@@ -302,8 +307,19 @@ def serializar_evaluacion_documento(doc: dict[str, Any]) -> dict[str, Any]:
         "detecciones_escena_completa": int(doc.get("detecciones_escena_completa", 0)),
         "alertas_con_cerco": int(doc.get("alertas_con_cerco", 0)),
         "alertas_escena_completa": int(doc.get("alertas_escena_completa", 0)),
+        "precision_con_cerco": round(float(doc.get("precision_con_cerco", 0.0)), 4),
+        "precision_escena_completa": round(float(doc.get("precision_escena_completa", 0.0)), 4),
+        "sensibilidad_con_cerco": round(float(doc.get("sensibilidad_con_cerco", 0.0)), 4),
+        "sensibilidad_escena_completa": round(
+            float(doc.get("sensibilidad_escena_completa", 0.0)), 4
+        ),
+        "f1_score_con_cerco": round(float(doc.get("f1_score_con_cerco", 0.0)), 4),
+        "f1_score_escena_completa": round(float(doc.get("f1_score_escena_completa", 0.0)), 4),
+        "exactitud_con_cerco": round(float(doc.get("exactitud_con_cerco", 0.0)), 4),
+        "exactitud_escena_completa": round(float(doc.get("exactitud_escena_completa", 0.0)), 4),
         "cuadros_procesados": int(doc.get("cuadros_procesados", 0)),
-        "ground_truth": doc.get("ground_truth", {}),
+        "ground_truth_dataset": gt_dataset,
+        "ground_truth": gt_dataset,
         "fecha_evaluacion": fecha_utc.isoformat(),
         "fecha": fecha_local.strftime("%d/%m/%Y"),
         "hora": fecha_local.strftime("%H:%M:%S"),
@@ -338,6 +354,8 @@ class EvaluadorExperimentalMP4:
         vertices: Sequence[Any],
         usuario_id: ObjectId,
         umbrales: Optional[UmbralesMerodeo] = None,
+        positivos_reales: int = 0,
+        negativos_reales: int = 0,
         max_cuadros: int = _MAX_CUADROS_EVALUACION,
     ) -> dict[str, Any]:
         """Valida .mp4 y cerco (4-6 vértices), ejecuta ambas pasadas y persiste en MongoDB."""
@@ -374,9 +392,37 @@ class EvaluadorExperimentalMP4:
             conf_min=self._conf_min,
         )
 
+        ef_cerco = calcular_metricas_efectividad(
+            positivos_reales=positivos_reales,
+            negativos_reales=negativos_reales,
+            alertas_detectadas=res_cerco.alertas,
+        )
+        ef_completa = calcular_metricas_efectividad(
+            positivos_reales=positivos_reales,
+            negativos_reales=negativos_reales,
+            alertas_detectadas=res_completa.alertas,
+        )
+
+        def _anotar_eventos_gt(
+            eventos: Sequence[dict[str, Any]], tp_count: int
+        ) -> list[dict[str, Any]]:
+            return [
+                {
+                    **ev,
+                    "ground_truth_alerta": {
+                        "clasificacion": "TP" if idx < tp_count else "FP",
+                    },
+                }
+                for idx, ev in enumerate(eventos)
+            ]
+
         ahora = datetime.now(timezone.utc)
-        ground_truth = {
+        ground_truth_dataset = {
             "formato_exportacion": "json",
+            "positivos_reales": int(positivos_reales),
+            "negativos_reales": int(negativos_reales),
+            "con_cerco": ef_cerco.to_confusion_dict(),
+            "escena_completa": ef_completa.to_confusion_dict(),
             "metricas_efectividad_objetivo": [
                 "precision",
                 "sensibilidad_recall",
@@ -384,8 +430,10 @@ class EvaluadorExperimentalMP4:
                 "exactitud_accuracy",
             ],
             "umbrales_sesion": umbrales_activos.to_dict(),
-            "eventos_con_cerco": list(res_cerco.eventos_alerta),
-            "eventos_escena_completa": list(res_completa.eventos_alerta),
+            "eventos_con_cerco": _anotar_eventos_gt(res_cerco.eventos_alerta, ef_cerco.tp),
+            "eventos_escena_completa": _anotar_eventos_gt(
+                res_completa.eventos_alerta, ef_completa.tp
+            ),
         }
 
         documento = {
@@ -407,8 +455,16 @@ class EvaluadorExperimentalMP4:
             "detecciones_escena_completa": res_completa.detecciones,
             "alertas_con_cerco": res_cerco.alertas,
             "alertas_escena_completa": res_completa.alertas,
+            "precision_con_cerco": ef_cerco.precision,
+            "precision_escena_completa": ef_completa.precision,
+            "sensibilidad_con_cerco": ef_cerco.sensibilidad,
+            "sensibilidad_escena_completa": ef_completa.sensibilidad,
+            "f1_score_con_cerco": ef_cerco.f1_score,
+            "f1_score_escena_completa": ef_completa.f1_score,
+            "exactitud_con_cerco": ef_cerco.exactitud,
+            "exactitud_escena_completa": ef_completa.exactitud,
             "cuadros_procesados": len(frames),
-            "ground_truth": ground_truth,
+            "ground_truth_dataset": ground_truth_dataset,
             "fecha_evaluacion": ahora,
         }
         inserted_id = self._repositorio.guardarEvaluacionAutomatica(

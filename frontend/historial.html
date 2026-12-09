@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Historial de Alertas y Reportes — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=1.7">
-  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=1.7">
-  <link rel="stylesheet" href="/static/css/historial.css?v=1.7">
+  <link rel="stylesheet" href="/static/css/styles.css?v=1.8">
+  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=1.8">
+  <link rel="stylesheet" href="/static/css/historial.css?v=1.8">
 </head>
 <body>
   <header class="top-nav">
@@ -32,7 +32,10 @@
           </select>
           <button class="btn btn-secondary" type="button" id="btn-aplicar-filtro">Aplicar Filtro</button>
         </div>
-        <button class="btn btn-primary" type="button" id="btn-exportar-json">Exportar JSON</button>
+        <div class="hist-export-actions">
+          <button class="btn btn-secondary" type="button" id="btn-exportar-csv">Exportar CSV</button>
+          <button class="btn btn-primary" type="button" id="btn-exportar-json">Exportar JSON</button>
+        </div>
       </div>
       <p class="field-error" id="hist-error" hidden></p>
     </section>
@@ -156,8 +159,8 @@
     </div>
   </div>
 
-  <script src="/static/js/common.js?v=1.7"></script>
-  <script src="/static/js/components/alertas_panel.js?v=1.7"></script>
-  <script src="/static/js/historial.js?v=1.7"></script>
+  <script src="/static/js/common.js?v=1.8"></script>
+  <script src="/static/js/components/alertas_panel.js?v=1.8"></script>
+  <script src="/static/js/historial.js?v=1.8"></script>
 </body>
 </html>

@@ -28,6 +28,8 @@
   var btnLimpiar = VI.byId("btn-limpiar-cerco");
   var btnEjecutar = VI.byId("btn-ejecutar-comparativa");
   var btnDescargarJson = VI.byId("btn-descargar-json");
+  var inputGtPositivos = VI.byId("gt-positivos");
+  var inputGtNegativos = VI.byId("gt-negativos");
   var tabMonitoreo = VI.byId("tab-monitoreo");
 
   function goToLogin() {
@@ -82,7 +84,11 @@
       "res-ram-cerco", "res-ram-completa",
       "res-gpu-cerco", "res-gpu-completa",
       "res-bw-cerco", "res-bw-completa",
-      "res-conteo-cerco", "res-conteo-completa"
+      "res-conteo-cerco", "res-conteo-completa",
+      "res-prec-cerco", "res-prec-completa",
+      "res-rec-cerco", "res-rec-completa",
+      "res-f1-cerco", "res-f1-completa",
+      "res-acc-cerco", "res-acc-completa"
     ];
     ids.forEach(function (id) { setCelda(id, "--"); });
   }
@@ -261,6 +267,14 @@
     setCelda("res-bw-completa", Number(data.ancho_banda_kbs_escena_completa).toFixed(1) + " KB/s");
     setCelda("res-conteo-cerco", data.detecciones_con_cerco + " / " + data.alertas_con_cerco);
     setCelda("res-conteo-completa", data.detecciones_escena_completa + " / " + data.alertas_escena_completa);
+    setCelda("res-prec-cerco", Number(data.precision_con_cerco || 0).toFixed(4));
+    setCelda("res-prec-completa", Number(data.precision_escena_completa || 0).toFixed(4));
+    setCelda("res-rec-cerco", Number(data.sensibilidad_con_cerco || 0).toFixed(4));
+    setCelda("res-rec-completa", Number(data.sensibilidad_escena_completa || 0).toFixed(4));
+    setCelda("res-f1-cerco", Number(data.f1_score_con_cerco || 0).toFixed(4));
+    setCelda("res-f1-completa", Number(data.f1_score_escena_completa || 0).toFixed(4));
+    setCelda("res-acc-cerco", Number(data.exactitud_con_cerco || 0).toFixed(4));
+    setCelda("res-acc-completa", Number(data.exactitud_escena_completa || 0).toFixed(4));
 
     if (pillEstado) {
       pillEstado.textContent = "Comparativa completada";
@@ -293,9 +307,14 @@
     }
     actualizarControles();
 
+    var posReales = Math.max(0, parseInt(inputGtPositivos ? inputGtPositivos.value : "0", 10) || 0);
+    var negReales = Math.max(0, parseInt(inputGtNegativos ? inputGtNegativos.value : "0", 10) || 0);
+
     var formData = new FormData();
     formData.append("video", archivoMp4, archivoMp4.name);
     formData.append("vertices", JSON.stringify(vertices));
+    formData.append("positivos_reales", String(posReales));
+    formData.append("negativos_reales", String(negReales));
 
     fetch("/api/evaluacion/mp4", {
       method: "POST",

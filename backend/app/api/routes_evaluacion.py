@@ -102,6 +102,8 @@ async def ejecutar_evaluacion_mp4(
     vertices: str = Form(...),
     tiempo_permanencia_seg: float = Form(default=15.0),
     sensibilidad_trayectoria: str = Form(default="media"),
+    positivos_reales: int = Form(default=0, ge=0, le=10000),
+    negativos_reales: int = Form(default=0, ge=0, le=10000),
     authorization: Optional[str] = Header(default=None),
     gestor: GestorSesionUnica = Depends(get_gestor_sesion),
     servicio_alertas: ServicioAlertas = Depends(_get_servicio_alertas),
@@ -130,6 +132,8 @@ async def ejecutar_evaluacion_mp4(
             vertices=lista_vertices,
             usuario_id=usuario_id,
             umbrales=umbrales,
+            positivos_reales=positivos_reales,
+            negativos_reales=negativos_reales,
         )
     except (VideoInvalidoError, CercoInvalidoError, ValueError) as err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err

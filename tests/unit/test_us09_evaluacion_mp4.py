@@ -30,6 +30,7 @@ from backend.app.application.evaluador_mp4 import VideoInvalidoError, validar_ar
 from backend.app.application.gestor_sesion import GestorSesionUnica
 from backend.app.application.servicio_alertas import ServicioAlertas
 from backend.app.core.config import Settings
+from backend.app.domain.metricas import calcular_metricas_efectividad
 from backend.app.domain.ports import CajaDeteccionCruda
 from backend.app.main import create_app
 from backend.app.vision.yolo_detector import DetectorYOLOCPU
@@ -319,8 +320,71 @@ def test_us09_vista_evaluacion_y_wireframes_figuras_11_a_13() -> None:
         "Uso de GPU (%)",
         "Ancho de Banda (KB/s)",
         "Peatones / Alertas",
+        "Precisión",
+        "Sensibilidad (Recall)",
+        "Puntaje F1",
+        "Exactitud (Accuracy)",
     ):
         assert metrica in html
 
+    assert 'id="gt-positivos"' in html
+    assert 'id="gt-negativos"' in html
     assert '"/api/evaluacion/mp4"' in js
     assert 'id="tab-evaluacion"' in mon_html
+
+
+def test_us09_ground_truth_y_cuatro_metricas_efectividad() -> None:
+    """Verifica el cálculo determinístico y persistencia de las 4 métricas de efectividad (RF-11/RF-15)."""
+    # Caso 1: Cálculo directo sobre matriz de confusión (2 positivos reales, 3 negativos reales, 1 alerta)
+    ef = calcular_metricas_efectividad(positivos_reales=2, negativos_reales=3, alertas_detectadas=1)
+    assert (ef.tp, ef.fp, ef.fn, ef.tn) == (1, 0, 1, 3)
+    assert ef.precision == 1.0
+    assert ef.sensibilidad == 0.5
+    assert ef.f1_score == round(2 * 1.0 * 0.5 / 1.5, 4)
+    assert ef.exactitud == 0.8
+
+    # Caso 2: Validación defensiva ante conteos negativos
+    with pytest.raises(ValueError):
+        calcular_metricas_efectividad(positivos_reales=-1, negativos_reales=2, alertas_detectadas=1)
+
+    # Caso 3: Flujo completo POST /api/evaluacion/mp4 con Ground Truth y persistencia en Tabla 10
+    token1 = _crear_token("vi")
+    token2 = _crear_token("operador2")
+    fake_repo = _FakeRepoEvaluaciones(token_op1=token1, token_op2=token2)
+    client = _crear_cliente(fake_repo)
+
+    res = client.post(
+        "/api/evaluacion/mp4",
+        headers={"Authorization": f"Bearer {token1}"},
+        files={"video": ("dataset_iitb_01.mp4", _FAKE_MP4_BYTES, "video/mp4")},
+        data={
+            "vertices": json.dumps(_VERTICES_4),
+            "tiempo_permanencia_seg": "5.0",
+            "sensibilidad_trayectoria": "media",
+            "positivos_reales": "1",
+            "negativos_reales": "4",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["precision_con_cerco"] == 1.0
+    assert body["sensibilidad_con_cerco"] == 1.0
+    assert body["f1_score_con_cerco"] == 1.0
+    assert body["exactitud_con_cerco"] == 1.0
+    assert body["ground_truth_dataset"]["positivos_reales"] == 1
+    assert body["ground_truth_dataset"]["negativos_reales"] == 4
+    assert body["ground_truth_dataset"]["con_cerco"] == {"tp": 1, "fp": 0, "fn": 0, "tn": 4}
+
+    doc_bd = fake_repo.evaluaciones[0]
+    for campo in (
+        "ground_truth_dataset",
+        "precision_con_cerco",
+        "precision_escena_completa",
+        "sensibilidad_con_cerco",
+        "sensibilidad_escena_completa",
+        "f1_score_con_cerco",
+        "f1_score_escena_completa",
+        "exactitud_con_cerco",
+        "exactitud_escena_completa",
+    ):
+        assert campo in doc_bd
