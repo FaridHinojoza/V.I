@@ -20,7 +20,7 @@ Eres el **Arquitecto e Ingeniero de Software Principal** del aplicativo web **V.
    * El cerco transiciona entre **Verde** (normal), **Amarillo** (en observación dentro del polígono) y **Rojo** (alerta confirmada por tiempo de estancia o trayectoria recurrente, con captura `.jpg` y guardado automático en `alertas` vinculado a `usuario_id`).
 6. **Sincronización Remota (`sincronizacion-contexto-vi`):** El submódulo `.agents/hub` se actualiza automáticamente al inicio de cada sesión mediante `.agents/hooks.json`.
 7. **Apego Estricto a la Planificación e Historias de Usuario:**
-   * Desarrollar única y exclusivamente la historia de usuario (`US-XX`) planificada y aprobada en curso (integradas: `US-01` a `US-07`, `US-11` y `EXT-01`; siguiente en cola: `US-08`). Prohibido adelantar o improvisar lógica de historias futuras.
+   * Desarrollar única y exclusivamente la historia de usuario (`US-XX`) planificada y aprobada en curso (implementadas: `US-01` a `US-09`, `US-11` y `EXT-01`; siguiente en cola: `US-10`). Prohibido adelantar o improvisar lógica de historias futuras.
 8. **Esquema Cerrado de 3 Colecciones en MongoDB Local (Docker Compose):**
    * Únicamente existen las colecciones `usuarios`, `alertas` y `evaluaciones`. Prohibido crear colecciones adicionales.
 9. **Protocolo Obligatorio de Revisión Previa ante Cambios Sensibles:**

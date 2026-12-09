@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Historial de Alertas y Reportes — V.I Sistema de Vigilancia Inteligente</title>
+  <link rel="stylesheet" href="/static/css/styles.css?v=1.7">
+  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=1.7">
+  <link rel="stylesheet" href="/static/css/historial.css?v=1.7">
+</head>
+<body>
+  <header class="top-nav">
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
+    <button class="btn btn-secondary" type="button" id="logout-button">Cerrar Sesión</button>
+  </header>
+
+  <nav class="tabs-bar" aria-label="Navegación principal">
+    <button class="tab" type="button" id="tab-monitoreo">Monitoreo en Vivo</button>
+    <button class="tab" type="button" id="tab-evaluacion">Modo Evaluación</button>
+    <button class="tab tab-active" type="button" aria-current="page">Historial y Reportes</button>
+  </nav>
+
+  <main class="hist-main">
+    <section class="panel hist-filter-bar" aria-label="Filtros y exportación de historial">
+      <div class="hist-filter-row">
+        <div class="hist-filter-left">
+          <label class="hist-filter-label" for="filtro-motivo">Filtrar por motivo:</label>
+          <select class="text-input hist-select" id="filtro-motivo">
+            <option value="">Todos los eventos</option>
+            <option value="Exceso de tiempo de permanencia">Exceso de tiempo de permanencia</option>
+            <option value="Trayectoria recurrente">Trayectoria recurrente</option>
+          </select>
+          <button class="btn btn-secondary" type="button" id="btn-aplicar-filtro">Aplicar Filtro</button>
+        </div>
+        <button class="btn btn-primary" type="button" id="btn-exportar-json">Exportar JSON</button>
+      </div>
+      <p class="field-error" id="hist-error" hidden></p>
+    </section>
+
+    <div class="hist-grid">
+      <section class="panel" aria-labelledby="hist-tabla-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="hist-tabla-title">HISTORIAL DE ALERTAS DE MERODEO</h2>
+          <span class="badge-pill" id="hist-total-badge">0 eventos</span>
+        </div>
+        <div class="panel-body hist-table-body">
+          <div class="empty-state" id="historial-vacio">
+            <strong>Sin alertas registradas</strong>
+            <span>No existen eventos de merodeo para el criterio seleccionado.</span>
+          </div>
+          <div class="hist-table-wrap hidden" id="historial-tabla-wrap">
+            <table class="hist-table">
+              <thead>
+                <tr>
+                  <th>Fecha y Hora</th>
+                  <th>Identificador</th>
+                  <th>Motivo de Alerta</th>
+                  <th>Estancia</th>
+                  <th>Evidencia</th>
+                </tr>
+              </thead>
+              <tbody id="historial-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="hist-evidencia-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="hist-evidencia-title">EVIDENCIA FOTOGRÁFICA</h2>
+        </div>
+        <div class="panel-body hist-preview-body">
+          <div class="empty-state hist-preview-empty" id="preview-vacio">
+            <strong>Ninguna alerta seleccionada</strong>
+            <span>Seleccione una fila de la tabla para visualizar su fotografía .jpg y metadatos.</span>
+          </div>
+          <div class="hist-preview-content hidden" id="preview-contenido">
+            <div class="hist-preview-media">
+              <img
+                id="preview-imagen-jpg"
+                class="hist-preview-img"
+                alt="Vista previa de captura fotográfica .jpg de la alerta seleccionada"
+              >
+            </div>
+            <div class="hist-detail-box">
+              <h3 class="hist-detail-title">Detalle del Evento Seleccionado</h3>
+              <p class="hist-detail-line">Identificador: <strong id="preview-track-id">Peatón ID #00</strong></p>
+              <p class="hist-detail-line">Motivo: <strong id="preview-motivo">--</strong></p>
+              <p class="hist-detail-line">Tiempo en cerco: <strong id="preview-tiempo">0.0 segundos</strong></p>
+              <p class="hist-detail-line">Fecha y hora: <strong id="preview-fecha-hora">--/--/---- - --:--:--</strong></p>
+            </div>
+            <button class="btn btn-primary btn-block" type="button" id="btn-ampliar-captura">AMPLIAR CAPTURA</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div
+    class="modal-overlay hidden"
+    id="modal-visor-alerta"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="visor-modal-title"
+  >
+    <div class="modal-visor">
+      <div class="modal-visor-header">
+        <h2 class="modal-visor-title" id="visor-modal-title">VISOR DE EVIDENCIA FOTOGRÁFICA</h2>
+        <button class="modal-visor-close" type="button" id="visor-cerrar-x" aria-label="Cerrar visor">X</button>
+      </div>
+      <div class="modal-visor-body">
+        <div class="modal-visor-media">
+          <img
+            id="visor-imagen-jpg"
+            class="modal-visor-img"
+            alt="Evidencia fotográfica .jpg ampliada de la alerta seleccionada"
+          >
+        </div>
+        <div class="modal-visor-side">
+          <div class="visor-detalle-box">
+            <div class="visor-detalle-head">DETALLE DEL EVENTO</div>
+            <div class="visor-detalle-body">
+              <div class="visor-dato">
+                <span class="visor-dato-label">Identificador</span>
+                <span class="visor-dato-valor" id="visor-track-id">Peatón ID #00</span>
+              </div>
+              <div class="visor-dato">
+                <span class="visor-dato-label">Motivo</span>
+                <span class="visor-dato-valor" id="visor-motivo">--</span>
+              </div>
+              <div class="visor-dato">
+                <span class="visor-dato-label">Tiempo en cerco</span>
+                <span class="visor-dato-valor" id="visor-tiempo">0.0 segundos</span>
+              </div>
+              <div class="visor-dato">
+                <span class="visor-dato-label">Fecha</span>
+                <span class="visor-dato-valor visor-dato-mono" id="visor-fecha">--/--/----</span>
+              </div>
+              <div class="visor-dato">
+                <span class="visor-dato-label">Hora</span>
+                <span class="visor-dato-valor visor-dato-mono" id="visor-hora">--:--:--</span>
+              </div>
+              <div class="visor-dato">
+                <span class="visor-dato-label">Archivo</span>
+                <span class="visor-dato-valor visor-dato-mono" id="visor-archivo">alerta.jpg</span>
+              </div>
+              <p class="visor-estado-carga" id="visor-estado-carga" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="visor-acciones">
+            <button class="btn btn-primary btn-block" type="button" id="visor-descargar-jpg">DESCARGAR IMAGEN .JPG</button>
+            <button class="btn btn-secondary btn-block" type="button" id="visor-cerrar-btn">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/common.js?v=1.7"></script>
+  <script src="/static/js/components/alertas_panel.js?v=1.7"></script>
+  <script src="/static/js/historial.js?v=1.7"></script>
+</body>
+</html>
