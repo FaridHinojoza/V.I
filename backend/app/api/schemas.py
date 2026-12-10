@@ -286,6 +286,13 @@ class RegistroResponse(BaseModel):
     mensaje: str
 
 
+class DisponibilidadResponse(BaseModel):
+    """Respuesta de consulta en vivo de disponibilidad de usuario y correo."""
+
+    usuario_disponible: Union[bool, None] = None
+    correo_disponible: Union[bool, None] = None
+
+
 class LogoutResponse(BaseModel):
     mensaje: str
 
@@ -293,6 +300,14 @@ class LogoutResponse(BaseModel):
 class VerificarResponse(BaseModel):
     valido: bool
     usuario: str
+    mostrar_guia: bool = True
+
+
+class GuiaCompletadaResponse(BaseModel):
+    """Respuesta al registrar que el usuario completó o cerró la guía inicial."""
+
+    guia_completada: bool
+    mensaje: str
 
 
 class RecuperarSolicitarResponse(BaseModel):

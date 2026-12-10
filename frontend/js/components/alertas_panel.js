@@ -84,6 +84,9 @@
 
     var alertasPorId = {};
     var alertaAbierta = null;
+    var focusTrap = (window.VI && window.VI.createFocusTrap && modalOverlay)
+      ? window.VI.createFocusTrap(modalOverlay, cerrarVisor)
+      : null;
 
     // Gestión del modal ampliado (consulta a /api/alertas/{id}, cierre y descarga .jpg)
     function poblarModal(alerta) {
@@ -106,6 +109,7 @@
       poblarModal(alertaBase);
       if (nodoEstadoCarga) { nodoEstadoCarga.textContent = ""; }
       modalOverlay.classList.remove("hidden");
+      if (focusTrap) { focusTrap.activate(); }
 
       // Consultar desde MongoDB local para asegurar evidencia íntegra y propiedad (RF-14 / CP-06)
       var token = obtenerToken ? obtenerToken() : "";
@@ -137,6 +141,7 @@
       if (!modalOverlay) { return; }
       modalOverlay.classList.add("hidden");
       alertaAbierta = null;
+      if (focusTrap) { focusTrap.deactivate(); }
     }
 
     function descargarCapturaActual() {
@@ -160,7 +165,7 @@
 
       var thumb = document.createElement("img");
       thumb.className = "alerta-thumb";
-      thumb.alt = "Captura .JPG " + formatearTrackId(alerta.track_id);
+      thumb.alt = "Captura de alerta de " + formatearTrackId(alerta.track_id) + " (" + (alerta.motivo_alerta || "Merodeo confirmado") + ")";
       if (alerta.captura_jpg) { thumb.src = alerta.captura_jpg; }
 
       var meta = document.createElement("div");
@@ -190,6 +195,7 @@
       btnVer.type = "button";
       btnVer.className = "btn btn-secondary btn-block alerta-btn-ver";
       btnVer.textContent = "Ver Captura";
+      btnVer.setAttribute("aria-label", "Ver captura de " + formatearTrackId(alerta.track_id) + " de las " + tiempoLocal.hora);
       btnVer.addEventListener("click", function () {
         var registro = (alerta.id && alertasPorId[alerta.id]) ? alertasPorId[alerta.id] : alerta;
         abrirVisor(registro);

@@ -1,0 +1,13 @@
+{
+  "name": "vi-frontend-styles",
+  "private": true,
+  "description": "Compilación local de Tailwind CSS v4 para el frontend estático de Sistema V.I (cero CDN, compatible con CSP 'self' y DESIGN.md).",
+  "scripts": {
+    "build:css": "tailwindcss -i ./frontend/src/tailwind.css -o ./frontend/css/tailwind.generated.css",
+    "watch:css": "tailwindcss -i ./frontend/src/tailwind.css -o ./frontend/css/tailwind.generated.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "tailwindcss": "^4.1.0"
+  }
+}

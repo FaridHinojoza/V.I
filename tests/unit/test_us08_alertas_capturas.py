@@ -407,7 +407,6 @@ def test_us08_frontend_wireframes_tarjetas_y_modal_visor() -> None:
     assert 'id="visor-imagen-jpg"' in html
     assert 'id="visor-descargar-jpg"' in html
     assert "DESCARGAR IMAGEN .JPG" in html
-    assert 'id="visor-cerrar-btn"' in html
     assert 'id="visor-cerrar-x"' in html
     assert "components/alertas_panel.js" in html
     assert "css/visor_alerta.css" in html

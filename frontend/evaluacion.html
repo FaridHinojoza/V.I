@@ -4,22 +4,51 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Modo Evaluación Experimental — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=1.8">
-  <link rel="stylesheet" href="/static/css/evaluacion.css?v=1.8">
+  <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/evaluacion.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/guia_contextual.css?v=4.9">
 </head>
 <body>
-  <header class="top-nav">
-    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
-    <button class="btn btn-secondary" type="button" id="logout-button">Cerrar Sesión</button>
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
+  <header class="top-nav top-nav-app">
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep" aria-hidden="true">|</span>Vigilancia Inteligente</span>
+    <nav class="top-nav-tabs" aria-label="Navegación principal">
+      <div class="tabs-group">
+        <button class="tab" type="button" id="tab-monitoreo">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>Monitoreo en Vivo</span>
+        </button>
+        <button class="tab tab-active" type="button" aria-current="page">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Modo Evaluación</span>
+        </button>
+        <button class="tab" type="button" id="tab-historial">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Historial y Reportes</span>
+        </button>
+      </div>
+    </nav>
+    <div class="top-nav-actions">
+      <button
+        class="btn btn-secondary btn-icon-help"
+        type="button"
+        id="btn-abrir-guia"
+        aria-label="Mostrar guía paso a paso"
+        aria-pressed="false"
+        data-vi-tooltip="Mostrar guía paso a paso"
+      >?</button>
+      <button class="btn btn-secondary" type="button" id="logout-button">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Cerrar Sesión</span>
+      </button>
+    </div>
   </header>
 
-  <nav class="tabs-bar" aria-label="Navegación principal">
-    <button class="tab" type="button" id="tab-monitoreo">Monitoreo en Vivo</button>
-    <button class="tab tab-active" type="button" aria-current="page">Modo Evaluación</button>
-    <button class="tab" type="button" id="tab-historial">Historial y Reportes</button>
-  </nav>
+  <main class="eval-main" id="main-content" tabindex="-1">
+    <h1 class="sr-only">Modo Evaluación Experimental Comparativa con Video MP4</h1>
 
-  <main class="eval-main">
     <section class="panel eval-upload-bar" aria-label="Selección de video de evaluación">
       <div class="eval-upload-row">
         <label class="eval-upload-label" for="eval-nombre-archivo">Archivo de video (.mp4):</label>
@@ -28,14 +57,15 @@
           type="text"
           id="eval-nombre-archivo"
           value="Ningún archivo seleccionado"
+          aria-readonly="true"
           readonly
         >
-        <input type="file" id="eval-input-mp4" accept=".mp4,video/mp4" class="hidden">
+        <input type="file" id="eval-input-mp4" accept=".mp4,video/mp4" class="hidden" aria-label="Seleccionar archivo de video MP4">
         <button class="btn btn-primary" type="button" id="btn-seleccionar-mp4">Seleccionar Video .MP4</button>
-        <span class="badge-pill hidden" id="eval-estado-pill">Video cargado (100 %)</span>
+        <span class="badge-pill hidden" id="eval-estado-pill" role="status" aria-live="polite">Video cargado (100 %)</span>
       </div>
-      <div class="eval-gt-bar" aria-label="Ground Truth del dataset público">
-        <span class="eval-gt-label">Ground Truth del dataset:</span>
+      <div class="eval-gt-bar" aria-label="Datos de referencia del dataset público">
+        <span class="eval-gt-label">Datos de referencia (Ground Truth):</span>
         <label class="eval-gt-field" for="gt-positivos">
           <span>Merodeos reales (Positivos)</span>
           <input class="text-input eval-gt-input" type="number" id="gt-positivos" min="0" max="10000" step="1" value="0">
@@ -45,27 +75,34 @@
           <input class="text-input eval-gt-input" type="number" id="gt-negativos" min="0" max="10000" step="1" value="0">
         </label>
       </div>
-      <p class="field-error" id="eval-error" hidden></p>
+      <p class="field-error" id="eval-error" role="alert" aria-live="assertive" hidden></p>
     </section>
 
     <div class="eval-grid">
       <section class="panel" aria-labelledby="eval-escena-title">
         <div class="panel-head">
           <h2 class="panel-title" id="eval-escena-title">ESCENA DE EVALUACIÓN Y CERCO</h2>
-          <span class="badge-pill" id="eval-cerco-badge">Sin video</span>
+          <span class="badge-pill" id="eval-cerco-badge" role="status" aria-live="polite">Sin video</span>
         </div>
         <div class="panel-body eval-panel-body">
           <div class="eval-stage" id="eval-stage">
             <div class="stage-placeholder" id="eval-placeholder">
               <h3 class="stage-title">Ningún video cargado</h3>
-              <p class="stage-text">Seleccione un archivo .mp4 de un dataset público para trazar el cerco.</p>
+              <p class="stage-text">Seleccione un archivo .mp4 de un dataset público para trazar el cerco de 4 a 6 vértices.</p>
             </div>
-            <canvas id="eval-canvas" class="eval-canvas hidden"></canvas>
+            <canvas
+              id="eval-canvas"
+              class="eval-canvas hidden"
+              role="img"
+              tabindex="0"
+              aria-label="Lienzo de evaluación para trazar el cerco virtual de 4 a 6 vértices"
+              aria-describedby="eval-cerco-hint"
+            ></canvas>
           </div>
-          <p class="eval-hint" id="eval-cerco-hint" aria-live="polite"></p>
+          <p class="eval-hint" id="eval-cerco-hint" role="status" aria-live="polite">Paso 1: seleccione un video .mp4. Paso 2: trace 4 a 6 vértices. Paso 3: ejecute la comparativa.</p>
           <div class="eval-actions-row">
-            <button class="btn btn-secondary" type="button" id="btn-limpiar-cerco" disabled>Limpiar Cerco</button>
-            <button class="btn btn-primary" type="button" id="btn-ejecutar-comparativa" disabled>Ejecutar Comparativa Dual</button>
+            <button class="btn btn-secondary" type="button" id="btn-limpiar-cerco" disabled data-vi-tooltip-disabled="Disponible tras trazar al menos un vértice sobre el fotograma.">Limpiar Cerco</button>
+            <button class="btn btn-primary" type="button" id="btn-ejecutar-comparativa" disabled data-vi-tooltip-disabled="Cargue un video .mp4 y cierre un cerco de 4 a 6 vértices para habilitar.">Ejecutar Comparativa Dual</button>
           </div>
         </div>
       </section>
@@ -77,100 +114,58 @@
         <div class="panel-body eval-panel-body">
           <div class="eval-table-wrap">
             <table class="eval-table">
+              <caption class="sr-only">Comparativa de las 8 métricas computacionales entre modo Con Cerco y Escena Completa</caption>
               <thead>
                 <tr>
-                  <th>Métrica Computacional (8)</th>
-                  <th>Con Cerco</th>
-                  <th>Escena Completa</th>
+                  <th scope="col">Métrica Computacional (8)</th>
+                  <th scope="col">Con Cerco</th>
+                  <th scope="col">Escena Completa</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td class="eval-metric-name">Velocidad (FPS)</td>
-                  <td class="eval-metric-val" id="res-fps-cerco">--</td>
-                  <td class="eval-metric-val" id="res-fps-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Inferencia (ms)</td>
-                  <td class="eval-metric-val" id="res-ms-cerco">--</td>
-                  <td class="eval-metric-val" id="res-ms-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Área Procesada (%)</td>
-                  <td class="eval-metric-val" id="res-area-cerco">--</td>
-                  <td class="eval-metric-val" id="res-area-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Uso de CPU (%)</td>
-                  <td class="eval-metric-val" id="res-cpu-cerco">--</td>
-                  <td class="eval-metric-val" id="res-cpu-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Consumo de RAM (MB)</td>
-                  <td class="eval-metric-val" id="res-ram-cerco">--</td>
-                  <td class="eval-metric-val" id="res-ram-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Uso de GPU (%)</td>
-                  <td class="eval-metric-val" id="res-gpu-cerco">--</td>
-                  <td class="eval-metric-val" id="res-gpu-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Ancho de Banda (KB/s)</td>
-                  <td class="eval-metric-val" id="res-bw-cerco">--</td>
-                  <td class="eval-metric-val" id="res-bw-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Peatones / Alertas</td>
-                  <td class="eval-metric-val" id="res-conteo-cerco">--</td>
-                  <td class="eval-metric-val" id="res-conteo-completa">--</td>
-                </tr>
+                <tr><th scope="row" class="eval-metric-name">Velocidad (FPS)</th><td class="eval-metric-val" id="res-fps-cerco">--</td><td class="eval-metric-val" id="res-fps-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Inferencia (ms)</th><td class="eval-metric-val" id="res-ms-cerco">--</td><td class="eval-metric-val" id="res-ms-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Área Procesada (%)</th><td class="eval-metric-val" id="res-area-cerco">--</td><td class="eval-metric-val" id="res-area-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Uso de CPU (%)</th><td class="eval-metric-val" id="res-cpu-cerco">--</td><td class="eval-metric-val" id="res-cpu-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Consumo de RAM (MB)</th><td class="eval-metric-val" id="res-ram-cerco">--</td><td class="eval-metric-val" id="res-ram-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Uso de GPU (%)</th><td class="eval-metric-val" id="res-gpu-cerco">--</td><td class="eval-metric-val" id="res-gpu-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Ancho de Banda (KB/s)</th><td class="eval-metric-val" id="res-bw-cerco">--</td><td class="eval-metric-val" id="res-bw-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Peatones / Alertas</th><td class="eval-metric-val" id="res-conteo-cerco">--</td><td class="eval-metric-val" id="res-conteo-completa">--</td></tr>
               </tbody>
             </table>
           </div>
           <div class="eval-table-wrap">
             <table class="eval-table">
+              <caption class="sr-only">Comparativa de las 4 métricas de efectividad operativa con Ground Truth</caption>
               <thead>
                 <tr>
-                  <th>Métrica de Efectividad Operativa (4)</th>
-                  <th>Con Cerco</th>
-                  <th>Escena Completa</th>
+                  <th scope="col">Métrica de Efectividad Operativa (4)</th>
+                  <th scope="col">Con Cerco</th>
+                  <th scope="col">Escena Completa</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td class="eval-metric-name">Precisión</td>
-                  <td class="eval-metric-val" id="res-prec-cerco">--</td>
-                  <td class="eval-metric-val" id="res-prec-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Sensibilidad (Recall)</td>
-                  <td class="eval-metric-val" id="res-rec-cerco">--</td>
-                  <td class="eval-metric-val" id="res-rec-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Puntaje F1</td>
-                  <td class="eval-metric-val" id="res-f1-cerco">--</td>
-                  <td class="eval-metric-val" id="res-f1-completa">--</td>
-                </tr>
-                <tr>
-                  <td class="eval-metric-name">Exactitud (Accuracy)</td>
-                  <td class="eval-metric-val" id="res-acc-cerco">--</td>
-                  <td class="eval-metric-val" id="res-acc-completa">--</td>
-                </tr>
+                <tr><th scope="row" class="eval-metric-name">Precisión</th><td class="eval-metric-val" id="res-prec-cerco">--</td><td class="eval-metric-val" id="res-prec-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Sensibilidad (Recall)</th><td class="eval-metric-val" id="res-rec-cerco">--</td><td class="eval-metric-val" id="res-rec-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Puntaje F1</th><td class="eval-metric-val" id="res-f1-cerco">--</td><td class="eval-metric-val" id="res-f1-completa">--</td></tr>
+                <tr><th scope="row" class="eval-metric-name">Exactitud (Accuracy)</th><td class="eval-metric-val" id="res-acc-cerco">--</td><td class="eval-metric-val" id="res-acc-completa">--</td></tr>
               </tbody>
             </table>
           </div>
           <p class="eval-gt-note" id="eval-gt-note">
-            Los resultados y registros de Ground Truth se guardan automáticamente en MongoDB local para extracción exclusiva en formato .json.
+            Los resultados y datos de referencia se guardan automáticamente para descarga exclusiva en formato .json.
           </p>
-          <button class="btn btn-primary btn-block" type="button" id="btn-descargar-json" disabled>Descargar JSON</button>
+          <button class="btn btn-primary btn-block" type="button" id="btn-descargar-json" disabled data-vi-tooltip-disabled="Disponible al finalizar una comparativa dual.">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Descargar JSON</span>
+          </button>
         </div>
       </section>
     </div>
   </main>
 
-  <script src="/static/js/common.js?v=1.8"></script>
-  <script src="/static/js/evaluacion.js?v=1.8"></script>
+  <script src="/static/js/common.js?v=4.7"></script>
+  <script src="/static/js/components/guia_contextual.js?v=4.7"></script>
+  <script src="/static/js/evaluacion.js?v=4.7"></script>
 </body>
 </html>

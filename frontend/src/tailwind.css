@@ -1,0 +1,39 @@
+/* Fuente Tailwind CSS v4 para Sistema V.I.
+ * Se compila localmente a frontend/css/tailwind.generated.css sin CDNs externos.
+ * Mantiene estrictamente los tokens de DESIGN.md y desactiva sombras (cero box-shadow).
+ */
+@import "tailwindcss";
+@source "../";
+
+@theme {
+  /* Paleta editorial DESIGN.md */
+  --color-canvas: #f7f7f4;
+  --color-canvas-soft: #fafaf7;
+  --color-surface-card: #ffffff;
+  --color-surface-strong: #e6e5e0;
+  --color-hairline: #e6e5e0;
+  --color-hairline-soft: #efeee8;
+  --color-hairline-strong: #cfcdc4;
+  --color-ink: #26251e;
+  --color-body: #5a5852;
+  --color-muted: #5c5950;
+  --color-muted-soft: #757268;
+  --color-primary: #f54e00;
+  --color-primary-active: #d04200;
+  --color-semantic-success: #1f8a65;
+  --color-semantic-warning: #8f5c16;
+  --color-semantic-error: #cf2d56;
+
+  /* Radios y tipografía */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-sans: "CursorGothic", "Inter", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Desactivar drop shadows (DESIGN.md + test_t2_f7_css_zero_active_box_shadow) */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+}

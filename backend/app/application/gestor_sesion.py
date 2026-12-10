@@ -174,6 +174,34 @@ class GestorSesionUnica:
     # ------------------------------------------------------------------
     # US-01 / US-11 Core Methods
     # ------------------------------------------------------------------
+    # Consulta en vivo de disponibilidad de usuario y correo (US-11 / prevención de errores UX)
+    def verificarDisponibilidad(
+        self,
+        usuario: Optional[str] = None,
+        correo: Optional[str] = None,
+    ) -> dict[str, Optional[bool]]:
+        """Verifica en MongoDB si el nombre de usuario y/o correo están disponibles.
+
+        Args:
+            usuario: Nombre de usuario opcional a comprobar.
+            correo: Correo electrónico opcional a comprobar.
+
+        Returns:
+            Diccionario con `usuario_disponible` y `correo_disponible` (`bool` o `None`).
+        """
+        usuario_disp: Optional[bool] = None
+        correo_disp: Optional[bool] = None
+
+        if isinstance(usuario, str) and usuario.strip():
+            usuario_disp = self._repositorio.validarCredencialesUnicas(usuario.strip()) is None
+        if isinstance(correo, str) and correo.strip():
+            correo_disp = self._lookup_user_by_email(correo.strip().lower()) is None
+
+        return {
+            "usuario_disponible": usuario_disp,
+            "correo_disponible": correo_disp,
+        }
+
     # Registro directo de cuentas nuevas sin roles jerárquicos (US-11 / RF-17)
     def registrarUsuario(
         self,
@@ -366,6 +394,25 @@ class GestorSesionUnica:
         if cleared and self.sesionActivaToken == token:
             self.sesionActivaToken = ""
         return cleared
+
+    def debeMostrarGuia(self, usuario: str) -> bool:
+        """Indica si la cuenta aún no completa la guía automática de primer inicio."""
+        if not isinstance(usuario, str) or not usuario.strip():
+            return False
+        user_doc = self._repositorio.validarCredencialesUnicas(usuario.strip())
+        if user_doc is None:
+            return False
+        return not bool(user_doc.get("guia_completada", False))
+
+    def marcarGuiaCompletada(self, token: str) -> bool:
+        """Valida la sesión activa y marca la guía como completada para el usuario."""
+        usuario = self.verificarSesionUnicaActiva(token)
+        if not isinstance(usuario, str) or not usuario:
+            return False
+        marcar_fn = getattr(self._repositorio, "marcarGuiaCompletada", None)
+        if not callable(marcar_fn):
+            return True
+        return bool(marcar_fn(usuario))
 
     # Recuperación de contraseña en 2 pasos: envío de código de 6 dígitos y actualización con Bcrypt
     def enviarCodigoRecuperacion(self, correo: str) -> str:

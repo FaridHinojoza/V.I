@@ -4,37 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monitoreo en Vivo — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=1.8">
-  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=1.8">
+  <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/guia_contextual.css?v=4.9">
 </head>
 <body>
-  <header class="top-nav">
-    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
-    <button class="btn btn-secondary" type="button" id="logout-button">Cerrar Sesión</button>
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
+  <header class="top-nav top-nav-app">
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep" aria-hidden="true">|</span>Vigilancia Inteligente</span>
+    <nav class="top-nav-tabs" aria-label="Navegación principal">
+      <div class="tabs-group">
+        <button class="tab tab-active" type="button" aria-current="page">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>Monitoreo en Vivo</span>
+        </button>
+        <button class="tab" type="button" id="tab-evaluacion">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Modo Evaluación</span>
+        </button>
+        <button class="tab" type="button" id="tab-historial">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Historial y Reportes</span>
+        </button>
+      </div>
+    </nav>
+    <div class="top-nav-actions">
+      <button
+        class="btn btn-secondary btn-icon-help"
+        type="button"
+        id="btn-abrir-guia"
+        aria-label="Mostrar guía paso a paso"
+        aria-pressed="false"
+        data-vi-tooltip="Mostrar guía paso a paso"
+      >?</button>
+      <button class="btn btn-secondary" type="button" id="logout-button">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Cerrar Sesión</span>
+      </button>
+    </div>
   </header>
 
-  <nav class="tabs-bar" aria-label="Navegación principal">
-    <button class="tab tab-active" type="button" aria-current="page">Monitoreo en Vivo</button>
-    <button class="tab" type="button" id="tab-evaluacion">Modo Evaluación</button>
-    <button class="tab" type="button" id="tab-historial">Historial y Reportes</button>
-  </nav>
+  <main class="monitor-main" id="main-content" tabindex="-1">
+    <h1 class="sr-only">Monitoreo en Vivo de Vigilancia Inteligente</h1>
 
-  <main class="monitor-main">
     <div class="monitor-col">
       <section class="panel" aria-labelledby="camara-title">
         <div class="panel-head">
           <div class="panel-head-left">
             <h2 class="panel-title" id="camara-title">CÁMARA EN TIEMPO REAL</h2>
-            <span class="badge-cerco-info hidden" id="cerco-vertices-badge">0 / 6 vértices</span>
-            <span class="badge-estado-cerco estado-cerco-verde hidden" id="cerco-estado-badge" aria-live="polite">Cerco: Normal</span>
+            <span class="badge-cerco-info hidden" id="cerco-vertices-badge" aria-live="polite">0 / 6 vértices</span>
+            <span class="badge-estado-cerco estado-cerco-verde hidden" id="cerco-estado-badge" role="status" aria-live="polite">Cerco: Normal</span>
           </div>
-          <span class="badge-pill" id="camara-estado">Cámara desconectada</span>
+          <span class="badge-pill" id="camara-estado" role="status" aria-live="polite">Cámara desconectada</span>
         </div>
         <div class="panel-body">
           <div class="camera-source-bar">
             <div class="source-toggle" role="group" aria-label="Método de conexión de cámara">
-              <button class="source-option source-option-active" type="button" id="modo-camara-local" aria-pressed="true">Cámara Local (PC)</button>
-              <button class="source-option" type="button" id="modo-camara-rtsp" aria-pressed="false">Enlace RTSP / IP</button>
+              <button class="source-option source-option-active" type="button" id="modo-camara-local" aria-pressed="true">
+                <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>Cámara Local (PC)</span>
+              </button>
+              <button class="source-option" type="button" id="modo-camara-rtsp" aria-pressed="false">
+                <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span>Enlace RTSP / IP</span>
+              </button>
             </div>
             <div class="rtsp-input-row hidden" id="rtsp-config-row">
               <label class="field-label-compact" for="rtsp-url-input">Enlace de transmisión en red (RTSP / HTTP)</label>
@@ -47,63 +82,125 @@
                 spellcheck="false"
                 aria-describedby="rtsp-url-input-error"
               >
-              <p class="field-error" id="rtsp-url-input-error" hidden></p>
+              <p class="field-error" id="rtsp-url-input-error" role="status" aria-live="polite" hidden></p>
             </div>
           </div>
 
           <div class="video-stage" id="video-stage-container">
             <div class="stage-placeholder" id="stage-placeholder">
+              <span class="stage-illustration" aria-hidden="true">
+                <svg class="ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+              </span>
               <h3 class="stage-title">Cámara en espera</h3>
               <p class="stage-text" id="stage-placeholder-text">Presione Iniciar Cámara para conectar la transmisión en vivo.</p>
             </div>
             <video id="video-stream" class="stage-video hidden" autoplay playsinline muted></video>
             <img id="rtsp-stream" class="stage-video hidden" alt="Flujo de cámara en red en tiempo real">
-            <canvas id="canvas-stage" class="stage-canvas hidden"></canvas>
+            <canvas
+              id="canvas-stage"
+              class="stage-canvas hidden"
+              role="img"
+              tabindex="0"
+              aria-label="Lienzo del cerco virtual sobre el video (4 a 6 vértices)"
+              aria-describedby="cerco-status-hint"
+            ></canvas>
           </div>
         </div>
       </section>
 
-      <div class="control-bar">
+      <div class="control-bar" role="toolbar" aria-label="Controles de cámara y cerco virtual">
         <button class="btn btn-primary" type="button" id="iniciar-camara">Iniciar Cámara</button>
-        <button class="btn btn-secondary" type="button" id="dibujar-cerco" disabled>Dibujar Cerco</button>
-        <button class="btn btn-secondary" type="button" id="cerrar-cerco" disabled>Cerrar Cerco</button>
-        <button class="btn btn-secondary" type="button" id="editar-cerco" disabled>Editar Cerco</button>
-        <button class="btn btn-secondary" type="button" id="limpiar-cerco" disabled>Limpiar Cerco</button>
-        <span class="cerco-status-hint" id="cerco-status-hint" aria-live="polite"></span>
+        <span class="control-divider" aria-hidden="true"></span>
+        <button class="btn btn-secondary" type="button" id="dibujar-cerco" disabled data-vi-tooltip-disabled="Inicie la cámara para habilitar el trazado del cerco virtual.">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 8.5 18 21 6 21 2 8.5 12 2"/></svg>
+          <span>Dibujar Cerco</span>
+        </button>
+        <button class="btn btn-secondary" type="button" id="cerrar-cerco" disabled data-vi-tooltip-disabled="Coloque al menos 4 vértices sobre el video para cerrar el cerco.">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Cerrar Cerco</span>
+        </button>
+        <button class="btn btn-secondary" type="button" id="editar-cerco" disabled data-vi-tooltip-disabled="Cierre primero el cerco virtual para reajustar sus vértices.">Editar Cerco</button>
+        <button class="btn btn-secondary" type="button" id="limpiar-cerco" disabled data-vi-tooltip-disabled="Disponible cuando exista al menos un vértice o cerco trazado.">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6m4-6v6"/></svg>
+          <span>Limpiar Cerco</span>
+        </button>
+        <span class="cerco-status-hint sr-only" id="cerco-status-hint" role="status" aria-live="polite">Inicie la cámara para trazar un cerco de 4 a 6 vértices.</span>
       </div>
 
       <div class="metrics" role="group" aria-label="Métricas computacionales operativas">
-        <div class="metric"><span class="metric-label">Velocidad</span><span class="metric-value" id="metric-fps">-- FPS</span></div>
-        <div class="metric"><span class="metric-label">Inferencia</span><span class="metric-value" id="metric-ms">-- ms</span></div>
-        <div class="metric"><span class="metric-label">Área Cerco</span><span class="metric-value" id="metric-area">-- %</span></div>
-        <div class="metric"><span class="metric-label">CPU</span><span class="metric-value" id="metric-cpu">-- %</span></div>
-        <div class="metric"><span class="metric-label">RAM</span><span class="metric-value" id="metric-ram">-- MB</span></div>
-        <div class="metric"><span class="metric-label">GPU</span><span class="metric-value" id="metric-gpu">-- %</span></div>
-        <div class="metric"><span class="metric-label">Ancho de Banda</span><span class="metric-value" id="metric-bw">-- KB/s</span></div>
-        <div class="metric"><span class="metric-label">Peatones / Alertas</span><span class="metric-value" id="metric-conteo">0 / 0</span></div>
+        <div class="metric" data-vi-tooltip="Cuadros por segundo procesados en tiempo real.">
+          <div class="metric-head"><span class="metric-label">Velocidad</span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+          <span class="metric-value" id="metric-fps">-- <abbr data-vi-tooltip="Cuadros por segundo">FPS</abbr></span>
+        </div>
+        <div class="metric" data-vi-tooltip="Latencia de detección y seguimiento por fotograma.">
+          <div class="metric-head"><span class="metric-label">Inferencia</span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+          <span class="metric-value" id="metric-ms">-- <abbr data-vi-tooltip="Milisegundos">ms</abbr></span>
+        </div>
+        <div class="metric" data-vi-tooltip="Porcentaje del cuadro cubierto por el cerco virtual.">
+          <div class="metric-head"><span class="metric-label">Área Cerco</span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 22 8.5 18 21 6 21 2 8.5 12 2"/></svg></div>
+          <span class="metric-value" id="metric-area">-- %</span>
+        </div>
+        <div class="metric" data-vi-tooltip="Porcentaje de uso del procesador del servidor.">
+          <div class="metric-head"><span class="metric-label"><abbr data-vi-tooltip="Unidad Central de Procesamiento">CPU</abbr></span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></div>
+          <span class="metric-value" id="metric-cpu">-- %</span>
+        </div>
+        <div class="metric" data-vi-tooltip="Memoria RAM utilizada por el servidor en megabytes.">
+          <div class="metric-head"><span class="metric-label"><abbr data-vi-tooltip="Memoria de Acceso Aleatorio">RAM</abbr></span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="10" x2="10" y2="14"/><line x1="14" y1="10" x2="14" y2="14"/></svg></div>
+          <span class="metric-value" id="metric-ram">-- <abbr data-vi-tooltip="Megabytes">MB</abbr></span>
+        </div>
+        <div class="metric" data-vi-tooltip="Uso de GPU (0.0 % en modo CPU).">
+          <div class="metric-head"><span class="metric-label"><abbr data-vi-tooltip="Unidad de Procesamiento Gráfico">GPU</abbr></span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.5"/><circle cx="15" cy="12" r="2.5"/></svg></div>
+          <span class="metric-value" id="metric-gpu">-- %</span>
+        </div>
+        <div class="metric" data-vi-tooltip="Tasa de transferencia de video y telemetría.">
+          <div class="metric-head"><span class="metric-label">Ancho de Banda</span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></div>
+          <span class="metric-value" id="metric-bw">-- <abbr data-vi-tooltip="Kilobytes por segundo">KB/s</abbr></span>
+        </div>
+        <div class="metric" data-vi-tooltip="Peatones rastreados en la zona / Alertas confirmadas.">
+          <div class="metric-head"><span class="metric-label">Peatones / Alertas</span><svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg></div>
+          <span class="metric-value" id="metric-conteo">0 / 0</span>
+        </div>
       </div>
     </div>
 
     <div class="monitor-col">
-      <section class="panel" aria-labelledby="umbrales-title">
+      <section class="panel panel-umbrales" aria-labelledby="umbrales-title">
         <div class="panel-head">
           <h2 class="panel-title" id="umbrales-title">AJUSTE DE UMBRALES</h2>
         </div>
         <div class="panel-body">
           <div class="slider-group">
-            <label class="slider-label" for="umbral-tiempo">Tiempo de permanencia: <span id="umbral-tiempo-valor">15 s</span></label>
-            <input class="slider" type="range" id="umbral-tiempo" min="5" max="60" step="1" value="15">
+            <div class="slider-header">
+              <span class="slider-label-wrap">
+                <label class="slider-label" for="umbral-tiempo">Tiempo de permanencia</label>
+                <span class="help-tip-wrap">
+                  <button class="help-tip-btn" type="button" aria-label="¿Qué es el tiempo de permanencia?" aria-describedby="tip-umbral-tiempo">?</button>
+                  <span class="help-tip-bubble" id="tip-umbral-tiempo" role="tooltip">Tiempo máximo en segundos que una persona puede permanecer dentro del cerco antes de disparar una alerta de merodeo.</span>
+                </span>
+              </span>
+              <span class="slider-pill" id="umbral-tiempo-valor">15 s</span>
+            </div>
+            <input class="slider" type="range" id="umbral-tiempo" min="5" max="60" step="1" value="15" aria-valuetext="15 segundos">
             <div class="slider-scale"><span>5 s</span><span>60 s</span></div>
           </div>
 
           <div class="slider-group">
-            <label class="slider-label" for="umbral-trayectoria">Trayectoria recurrente: <span id="umbral-trayectoria-valor">Media</span></label>
-            <input class="slider" type="range" id="umbral-trayectoria" min="1" max="3" step="1" value="2">
+            <div class="slider-header">
+              <span class="slider-label-wrap">
+                <label class="slider-label" for="umbral-trayectoria">Trayectoria recurrente</label>
+                <span class="help-tip-wrap">
+                  <button class="help-tip-btn" type="button" aria-label="¿Qué es la trayectoria recurrente?" aria-describedby="tip-umbral-trayectoria">?</button>
+                  <span class="help-tip-bubble" id="tip-umbral-trayectoria" role="tooltip">Sensibilidad para detectar recorridos repetitivos o en círculos dentro del cerco (Baja exige más repeticiones; Alta alerta más rápido).</span>
+                </span>
+              </span>
+              <span class="slider-pill" id="umbral-trayectoria-valor">Media</span>
+            </div>
+            <input class="slider" type="range" id="umbral-trayectoria" min="1" max="3" step="1" value="2" aria-valuetext="Media">
             <div class="slider-scale"><span>Baja</span><span>Media</span><span>Alta</span></div>
           </div>
 
-          <button class="btn btn-primary btn-block" type="button" id="aplicar-umbrales" disabled>APLICAR UMBRALES</button>
-          <p class="umbrales-feedback" id="umbrales-feedback" aria-live="polite">Umbrales activos: 15 s · Media</p>
+          <button class="btn btn-primary btn-block btn-uppercase" type="button" id="aplicar-umbrales" disabled data-vi-tooltip-disabled="Inicie la cámara para aplicar cambios en los umbrales.">APLICAR UMBRALES</button>
+          <p class="umbrales-feedback sr-only" id="umbrales-feedback" role="status" aria-live="polite"></p>
         </div>
       </section>
 
@@ -113,8 +210,8 @@
         </div>
         <div class="panel-body">
           <div class="empty-state" id="alertas-vacio">
-            <strong>Sin alertas registradas</strong>
-            <span>en la sesión actual.</span>
+            <strong>Sin alertas registradas en la sesión actual.</strong>
+            <span class="empty-state-hint">Las alertas aparecerán aquí cuando un peatón supere los umbrales del cerco activo.</span>
           </div>
           <div class="alertas-lista hidden" id="alertas-lista" aria-live="polite"></div>
         </div>
@@ -132,14 +229,14 @@
     <div class="modal-visor">
       <div class="modal-visor-header">
         <h2 class="modal-visor-title" id="visor-modal-title">VISOR DE EVIDENCIA FOTOGRÁFICA</h2>
-        <button class="modal-visor-close" type="button" id="visor-cerrar-x" aria-label="Cerrar visor">X</button>
+        <button class="modal-visor-close" type="button" id="visor-cerrar-x" aria-label="Cerrar visor de evidencia"><span aria-hidden="true">&times;</span></button>
       </div>
       <div class="modal-visor-body">
         <div class="modal-visor-media">
           <img
             id="visor-imagen-jpg"
             class="modal-visor-img"
-            alt="Evidencia fotográfica .jpg capturada al confirmarse la alerta de merodeo"
+            alt="Evidencia fotográfica capturada al confirmarse la alerta de merodeo"
           >
         </div>
         <div class="modal-visor-side">
@@ -170,22 +267,22 @@
                 <span class="visor-dato-label">Archivo</span>
                 <span class="visor-dato-valor visor-dato-mono" id="visor-archivo">alerta.jpg</span>
               </div>
-              <p class="visor-estado-carga" id="visor-estado-carga" aria-live="polite"></p>
+              <p class="visor-estado-carga" id="visor-estado-carga" role="status" aria-live="polite"></p>
             </div>
           </div>
           <div class="visor-acciones">
-            <button class="btn btn-primary btn-block" type="button" id="visor-descargar-jpg">DESCARGAR IMAGEN .JPG</button>
-            <button class="btn btn-secondary btn-block" type="button" id="visor-cerrar-btn">Cerrar</button>
+            <button class="btn btn-primary btn-block btn-uppercase" type="button" id="visor-descargar-jpg" data-vi-tooltip-disabled="No hay captura disponible para descargar.">DESCARGAR IMAGEN .JPG</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="/static/js/common.js?v=1.8"></script>
-  <script src="/static/js/components/cerco_canvas.js?v=1.8"></script>
-  <script src="/static/js/components/umbrales_panel.js?v=1.8"></script>
-  <script src="/static/js/components/alertas_panel.js?v=1.8"></script>
-  <script src="/static/js/monitoreo.js?v=1.8"></script>
+  <script src="/static/js/common.js?v=4.7"></script>
+  <script src="/static/js/components/guia_contextual.js?v=4.7"></script>
+  <script src="/static/js/components/cerco_canvas.js?v=4.7"></script>
+  <script src="/static/js/components/umbrales_panel.js?v=4.7"></script>
+  <script src="/static/js/components/alertas_panel.js?v=4.7"></script>
+  <script src="/static/js/monitoreo.js?v=4.7"></script>
 </body>
 </html>

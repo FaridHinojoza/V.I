@@ -14,6 +14,8 @@ from pymongo.errors import PyMongoError
 from backend.app.core.config import get_settings
 from backend.app.infrastructure.repositorio_mongodb import RepositorioMongoDB
 from backend.app.api.schemas import (
+    DisponibilidadResponse,
+    GuiaCompletadaResponse,
     LoginRequest,
     LoginResponse,
     LogoutRequest,
@@ -25,6 +27,8 @@ from backend.app.api.schemas import (
     RegistroRequest,
     RegistroResponse,
     VerificarResponse,
+    _validate_email_value,
+    _validate_usuario_value,
 )
 from backend.app.application.gestor_sesion import (
     CodigoRecuperacionInvalidoError,
@@ -104,6 +108,42 @@ def _sanitize_validation_errors(exc: ValidationError) -> list[dict[str, object]]
 
 
 # --- Registro directo de usuarios y autenticación con sesión única ---
+@router.get("/disponibilidad", response_model=DisponibilidadResponse)
+def verificar_disponibilidad(
+    usuario: Optional[str] = None,
+    correo: Optional[str] = None,
+    gestor: GestorSesionUnica = Depends(get_gestor_sesion),
+) -> DisponibilidadResponse:
+    """Verify in real time whether a username or email is available for registration."""
+    clean_usuario: Optional[str] = None
+    clean_correo: Optional[str] = None
+
+    try:
+        if usuario is not None and usuario != "":
+            clean_usuario = _validate_usuario_value(usuario)
+        if correo is not None and correo != "":
+            clean_correo = _validate_email_value(correo)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        resultado = gestor.verificarDisponibilidad(
+            usuario=clean_usuario,
+            correo=clean_correo,
+        )
+    except PyMongoError as exc:
+        logger.error("MongoDB error during /api/auth/disponibilidad: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Servicio de base de datos temporalmente no disponible.",
+        ) from exc
+
+    return DisponibilidadResponse(**resultado)
+
+
 @router.post(
     "/registro",
     response_model=RegistroResponse,
@@ -291,7 +331,39 @@ def verificar_sesion(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return VerificarResponse(valido=True, usuario=usuario)
+    mostrar_guia = gestor.debeMostrarGuia(usuario)
+    return VerificarResponse(valido=True, usuario=usuario, mostrar_guia=mostrar_guia)
+
+
+@router.post("/guia-completada", response_model=GuiaCompletadaResponse)
+def marcar_guia_completada(
+    authorization: Optional[str] = Header(default=None),
+    gestor: GestorSesionUnica = Depends(get_gestor_sesion),
+) -> GuiaCompletadaResponse:
+    """Persist that the authenticated user finished or dismissed the first-login guide."""
+    token = _extract_bearer_token(authorization)
+    try:
+        actualizada = gestor.marcarGuiaCompletada(token)
+    except PyMongoError as exc:
+        logger.error(
+            "MongoDB error during /api/auth/guia-completada: %s", type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Servicio de base de datos temporalmente no disponible.",
+        ) from exc
+
+    if not actualizada:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión inválida, expirada o cerrada.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return GuiaCompletadaResponse(
+        guia_completada=True,
+        mensaje="Guía registrada como completada.",
+    )
 
 
 # --- Recuperación de contraseña en 2 pasos (solicitud de código y actualización) ---
