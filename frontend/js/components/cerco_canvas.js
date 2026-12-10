@@ -99,6 +99,7 @@
     var enviarMensajeWS = opciones.enviarMensajeWS;
     var alActualizarArea = opciones.alActualizarArea;
     var alLimpiarDetecciones = opciones.alLimpiarDetecciones;
+    var alCambiarEstadoFlujo = opciones.alCambiarEstadoFlujo;
 
     var ctx = canvasElement ? canvasElement.getContext("2d") : null;
     var modoCerco = "INACTIVO"; // "INACTIVO" | "DIBUJANDO" | "CERRADO" | "EDITANDO"
@@ -246,21 +247,60 @@
       return -1;
     }
 
+    function sincronizarFlujoYBotones() {
+      var camActiva = estaCamaraActiva();
+      var dibujarEsSiguiente = camActiva && modoCerco === "INACTIVO";
+      var cerrarEsSiguiente = camActiva && modoCerco === "DIBUJANDO" && vertices.length >= 4;
+
+      if (btnDibujarCerco) {
+        btnDibujarCerco.classList.toggle("btn-primary", dibujarEsSiguiente);
+        btnDibujarCerco.classList.toggle("btn-secondary", !dibujarEsSiguiente);
+      }
+      if (btnCerrarCerco) {
+        btnCerrarCerco.classList.toggle("btn-primary", cerrarEsSiguiente);
+        btnCerrarCerco.classList.toggle("btn-secondary", !cerrarEsSiguiente);
+      }
+      if (alCambiarEstadoFlujo) {
+        alCambiarEstadoFlujo({
+          camaraActiva: camActiva,
+          modoCerco: modoCerco,
+          vertices: vertices.length
+        });
+      }
+    }
+
+    function actualizarAriaCanvas() {
+      if (!canvasElement) { return; }
+      var estadoTxt = modoCerco === "DIBUJANDO"
+        ? "Modo dibujo activo, " + vertices.length + " de 6 vértices marcados"
+        : (modoCerco === "EDITANDO"
+          ? "Modo edición activo, " + vertices.length + " vértices ajustables"
+          : (modoCerco === "CERRADO"
+            ? "Cerco cerrado con " + vertices.length + " vértices, estado " + estadoVisualCerco
+            : "Sin cerco trazado"));
+      canvasElement.setAttribute("aria-label", "Lienzo del cerco virtual: " + estadoTxt);
+      sincronizarFlujoYBotones();
+    }
+
     function cerrarPoligonoCerco() {
       if (vertices.length < 4) {
         if (cercoStatusHint) {
-          cercoStatusHint.textContent = "Bloqueado: Mínimo 4 vértices requeridos (CP-03).";
+          cercoStatusHint.textContent = "Se requieren al menos 4 vértices para cerrar el cerco. Haga clic sobre el video para añadir puntos.";
         }
         return;
       }
 
       modoCerco = "CERRADO";
       canvasElement.className = "stage-canvas";
-      if (btnDibujarCerco) { btnDibujarCerco.classList.remove("btn-active-tool"); }
+      if (btnDibujarCerco) {
+        btnDibujarCerco.classList.remove("btn-active-tool");
+        btnDibujarCerco.setAttribute("aria-pressed", "false");
+      }
       if (btnCerrarCerco) { btnCerrarCerco.disabled = true; }
       if (btnEditarCerco) {
         btnEditarCerco.disabled = false;
         btnEditarCerco.classList.remove("btn-active-tool");
+        btnEditarCerco.setAttribute("aria-pressed", "false");
         btnEditarCerco.textContent = "Editar Cerco";
       }
       if (btnLimpiarCerco) { btnLimpiarCerco.disabled = false; }
@@ -271,6 +311,7 @@
       }
       enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
       sincronizarBadgeEstadoCerco();
+      actualizarAriaCanvas();
       renderizarLienzo();
     }
 
@@ -309,6 +350,7 @@
       if (notificarWS) {
         enviarMensajeWS({ tipo: "limpiar_cerco" });
       }
+      sincronizarFlujoYBotones();
     }
 
     // Eventos de botones de herramientas y arrastre de vértices en vivo sobre el canvas
@@ -339,6 +381,7 @@
         if (cercoStatusHint) {
           cercoStatusHint.textContent = "Haga clic para colocar de 4 a 6 vértices.";
         }
+        actualizarAriaCanvas();
         renderizarLienzo();
       });
     }
@@ -347,29 +390,32 @@
       btnCerrarCerco.addEventListener("click", cerrarPoligonoCerco);
     }
 
-    if (btnEditarCerco) {
-      btnEditarCerco.addEventListener("click", function () {
-        if (modoCerco === "CERRADO") {
-          modoCerco = "EDITANDO";
-          btnEditarCerco.classList.add("btn-active-tool");
-          btnEditarCerco.textContent = "Dejar de editar";
-          canvasElement.className = "stage-canvas cursor-edit";
-          if (cercoStatusHint) {
-            cercoStatusHint.textContent = "Arrastre cualquier vértice con el mouse para reajustar la zona.";
+      if (btnEditarCerco) {
+        btnEditarCerco.addEventListener("click", function () {
+          if (modoCerco === "CERRADO") {
+            modoCerco = "EDITANDO";
+            btnEditarCerco.classList.add("btn-active-tool");
+            btnEditarCerco.setAttribute("aria-pressed", "true");
+            btnEditarCerco.textContent = "Finalizar Edición";
+            canvasElement.className = "stage-canvas cursor-edit";
+            if (cercoStatusHint) {
+              cercoStatusHint.textContent = "Arrastre cualquier vértice con el puntero para ajustar la zona y presione Finalizar Edición.";
+            }
+          } else if (modoCerco === "EDITANDO") {
+            modoCerco = "CERRADO";
+            btnEditarCerco.classList.remove("btn-active-tool");
+            btnEditarCerco.setAttribute("aria-pressed", "false");
+            btnEditarCerco.textContent = "Editar Cerco";
+            canvasElement.className = "stage-canvas";
+            if (cercoStatusHint) {
+              cercoStatusHint.textContent = "Cerco reajustado y sincronizado.";
+            }
+            enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
           }
-        } else if (modoCerco === "EDITANDO") {
-          modoCerco = "CERRADO";
-          btnEditarCerco.classList.remove("btn-active-tool");
-          btnEditarCerco.textContent = "Editar Cerco";
-          canvasElement.className = "stage-canvas";
-          if (cercoStatusHint) {
-            cercoStatusHint.textContent = "Cerco reajustado y sincronizado.";
-          }
-          enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
-        }
-        renderizarLienzo();
-      });
-    }
+          actualizarAriaCanvas();
+          renderizarLienzo();
+        });
+      }
 
     if (btnLimpiarCerco) {
       btnLimpiarCerco.addEventListener("click", function () { limpiar(true); });
@@ -386,7 +432,7 @@
         }
         if (vertices.length >= 6) {
           if (cercoStatusHint) {
-            cercoStatusHint.textContent = "Límite alcanzado: Máximo 6 vértices permitidos (CP-03).";
+            cercoStatusHint.textContent = "Alcanzó el máximo de 6 vértices. Presione Cerrar Cerco o haga clic en el punto 1.";
           }
           return;
         }
@@ -397,17 +443,46 @@
         if (vertices.length >= 4) {
           if (btnCerrarCerco) { btnCerrarCerco.disabled = false; }
           if (cercoStatusHint) {
-            cercoStatusHint.textContent = "Puede presionar 'Cerrar Cerco' o colocar hasta 6 puntos.";
+            cercoStatusHint.textContent = "Puede presionar 'Cerrar Cerco' (o Enter) o colocar hasta 6 puntos.";
           }
         } else if (cercoStatusHint) {
-          cercoStatusHint.textContent = "Vértice " + vertices.length + " colocado (mínimo 4).";
+          cercoStatusHint.textContent = "Vértice " + vertices.length + " colocado (mínimo 4; Backspace deshace).";
         }
 
         if (vertices.length === 6) {
           cerrarPoligonoCerco();
           return;
         }
+        actualizarAriaCanvas();
         renderizarLienzo();
+      });
+
+      // Atajos de teclado accesibles sobre el lienzo del cerco (WCAG 2.1.1 / Nielsen #3 y #7)
+      canvasElement.addEventListener("keydown", function (ev) {
+        if (modoCerco === "DIBUJANDO") {
+          if ((ev.key === "Backspace" || ev.key === "Delete") && vertices.length > 0) {
+            ev.preventDefault();
+            vertices.pop();
+            if (cercoVerticesBadge) { cercoVerticesBadge.textContent = vertices.length + " / 6 vértices"; }
+            if (btnCerrarCerco) { btnCerrarCerco.disabled = vertices.length < 4; }
+            if (cercoStatusHint) {
+              cercoStatusHint.textContent = vertices.length > 0
+                ? ("Último vértice deshecho. Quedan " + vertices.length + " de 6 vértices.")
+                : "Sin vértices marcados. Haga clic sobre el video para trazar de 4 a 6 puntos.";
+            }
+            actualizarAriaCanvas();
+            renderizarLienzo();
+          } else if (ev.key === "Enter" && vertices.length >= 4) {
+            ev.preventDefault();
+            cerrarPoligonoCerco();
+          } else if (ev.key === "Escape") {
+            ev.preventDefault();
+            limpiar(false);
+          }
+        } else if (modoCerco === "EDITANDO" && ev.key === "Escape") {
+          ev.preventDefault();
+          if (btnEditarCerco) { btnEditarCerco.click(); }
+        }
       });
 
       canvasElement.addEventListener("mousedown", function (event) {
@@ -452,6 +527,7 @@
         if (canvasElement) { canvasElement.classList.remove("hidden"); }
         if (btnDibujarCerco) { btnDibujarCerco.disabled = false; }
         sincronizarDimensiones();
+        sincronizarFlujoYBotones();
       },
       sincronizarConServidorSiCerrado: function () {
         if (vertices.length >= 4 && modoCerco === "CERRADO") {

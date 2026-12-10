@@ -4,17 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Recuperar contraseña — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.0">
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.1">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
   <header class="top-nav">
-    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep" aria-hidden="true">|</span>Sistema de Vigilancia Inteligente</span>
   </header>
 
-  <main class="auth-main">
+  <main class="auth-main" id="main-content" tabindex="-1">
     <section class="auth-card" aria-labelledby="recuperar-title">
       <div class="auth-card-head">
         <h1 class="auth-title" id="recuperar-title">Recuperar contraseña</h1>
+        <p class="auth-subtitle">Restablezca el acceso a su cuenta en dos pasos mediante correo electrónico.</p>
       </div>
 
       <div class="auth-card-body">
@@ -30,26 +34,29 @@
           </div>
 
           <div class="field">
-            <label class="field-label" for="correo">Correo electrónico registrado *</label>
-            <input class="text-input" type="email" id="correo" name="correo" placeholder="Ingrese su correo electrónico" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" required>
-            <p class="field-error" id="correo-error" hidden></p>
+            <label class="field-label" for="correo">Correo electrónico registrado</label>
+            <div class="input-icon-wrap">
+              <span class="input-leading-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              </span>
+              <input class="text-input" type="email" id="correo" name="correo" placeholder="Ingrese su correo electrónico" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="correo-error" required>
+            </div>
+            <p class="field-error" id="correo-error" role="status" aria-live="polite" hidden></p>
           </div>
 
-          <button class="btn btn-primary btn-block" type="submit" id="paso1-submit">ENVIAR CÓDIGO DE VERIFICACIÓN</button>
+          <button class="btn btn-primary btn-block btn-uppercase mt-1" type="submit" id="paso1-submit">ENVIAR CÓDIGO DE VERIFICACIÓN</button>
 
           <hr class="divider">
 
           <div class="action-row">
-            <a class="btn btn-secondary" href="/login">Volver al Inicio de Sesión</a>
+            <a class="btn btn-secondary btn-block" href="/login">Volver al Inicio de Sesión</a>
           </div>
-
-          <p class="auth-card-foot">* Campos obligatorios. Recibirá un código temporal de 6 dígitos.</p>
         </form>
 
         <form id="paso-2" class="form-stack" novalidate autocomplete="off" hidden>
           <div id="paso2-aviso" class="alert alert-success" role="status" aria-live="polite">
             <p class="alert-heading" id="paso2-aviso-title">Código enviado al correo <span id="correo-destino"></span></p>
-            <p class="alert-text">Ingrese el código temporal y defina su nueva contraseña.</p>
+            <p class="alert-text">Ingrese el código temporal y defina su nueva contraseña. Si no lo encuentra, revise su carpeta de correo no deseado.</p>
           </div>
 
           <div id="paso2-alert" class="alert alert-error" role="alert" aria-live="assertive" hidden>
@@ -58,43 +65,62 @@
           </div>
 
           <div class="field">
-            <label class="field-label" for="codigo">Código temporal *</label>
-            <input class="text-input" type="text" id="codigo" name="codigo" placeholder="Ingrese el código de 6 dígitos" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required>
-            <p class="field-error" id="codigo-error" hidden></p>
+            <label class="field-label" for="codigo">Código temporal</label>
+            <div class="input-icon-wrap">
+              <span class="input-leading-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+              </span>
+              <input class="text-input font-mono" type="text" id="codigo" name="codigo" placeholder="Ingrese el código de 6 dígitos" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" aria-describedby="codigo-hint codigo-error" required>
+            </div>
+            <p class="field-hint" id="codigo-hint">Si solicita reenviar el código, el anterior dejará de ser válido.</p>
+            <p class="field-error" id="codigo-error" role="status" aria-live="polite" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="nueva-clave">Nueva contraseña *</label>
-            <div class="password-wrap">
-              <input class="text-input" type="password" id="nueva-clave" name="nueva_clave" placeholder="Ingrese la nueva contraseña" maxlength="72" autocomplete="new-password" required>
-              <button class="password-toggle" type="button" data-toggle-password="nueva-clave" aria-controls="nueva-clave" aria-label="Mostrar nueva contraseña">Mostrar</button>
+            <label class="field-label" for="nueva-clave">Nueva contraseña</label>
+            <div class="password-wrap password-wrap-icon input-icon-wrap">
+              <span class="input-leading-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input class="text-input" type="password" id="nueva-clave" name="nueva_clave" placeholder="Ingrese la nueva contraseña" maxlength="72" autocomplete="new-password" aria-describedby="nueva-clave-hint nueva-clave-error" required>
+              <button class="password-toggle password-toggle-icon" type="button" data-toggle-password="nueva-clave" aria-controls="nueva-clave" aria-pressed="false" aria-label="Mostrar nueva contraseña" data-vi-tooltip="Mostrar nueva contraseña">
+                <svg class="ui-icon icon-eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="ui-icon icon-eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <span class="sr-only" data-toggle-label>Mostrar</span>
+              </button>
             </div>
-            <p class="field-error" id="nueva-clave-error" hidden></p>
+            <p class="field-hint" id="nueva-clave-hint">Mínimo 8 caracteres.</p>
+            <p class="field-error" id="nueva-clave-error" role="status" aria-live="polite" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="confirmar-clave">Confirmar nueva contraseña *</label>
-            <div class="password-wrap">
-              <input class="text-input" type="password" id="confirmar-clave" name="confirmar_clave" placeholder="Repita la nueva contraseña" maxlength="72" autocomplete="new-password" required>
-              <button class="password-toggle" type="button" data-toggle-password="confirmar-clave" aria-controls="confirmar-clave" aria-label="Mostrar confirmación de contraseña">Mostrar</button>
+            <label class="field-label" for="confirmar-clave">Confirmar nueva contraseña</label>
+            <div class="password-wrap password-wrap-icon input-icon-wrap">
+              <span class="input-leading-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              </span>
+              <input class="text-input" type="password" id="confirmar-clave" name="confirmar_clave" placeholder="Repita la nueva contraseña" maxlength="72" autocomplete="new-password" aria-describedby="confirmar-clave-error" required>
+              <button class="password-toggle password-toggle-icon" type="button" data-toggle-password="confirmar-clave" aria-controls="confirmar-clave" aria-pressed="false" aria-label="Mostrar confirmación de contraseña" data-vi-tooltip="Mostrar confirmación de contraseña">
+                <svg class="ui-icon icon-eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="ui-icon icon-eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <span class="sr-only" data-toggle-label>Mostrar</span>
+              </button>
             </div>
-            <p class="field-error" id="confirmar-clave-error" hidden></p>
+            <p class="field-error" id="confirmar-clave-error" role="status" aria-live="polite" hidden></p>
           </div>
 
-          <button class="btn btn-primary btn-block" type="submit" id="paso2-submit">ACTUALIZAR CONTRASEÑA</button>
+          <button class="btn btn-primary btn-block btn-uppercase mt-1" type="submit" id="paso2-submit">ACTUALIZAR CONTRASEÑA</button>
 
           <div class="action-row-split">
             <button class="btn btn-secondary" type="button" id="reenviar-codigo">Reenviar código</button>
             <a class="btn btn-secondary" href="/login">Volver al Inicio de Sesión</a>
           </div>
-
-          <p class="auth-card-foot">* Campos obligatorios. Ambas contraseñas deben coincidir.</p>
         </form>
       </div>
     </section>
   </main>
 
-  <script src="/static/js/common.js"></script>
-  <script src="/static/js/recuperar.js"></script>
+  <script src="/static/js/common.js?v=4.0"></script>
+  <script src="/static/js/recuperar.js?v=4.0"></script>
 </body>
 </html>

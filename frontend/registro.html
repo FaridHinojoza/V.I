@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de usuario — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.0">
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.1">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
   <header class="top-nav">
-    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep" aria-hidden="true">|</span>Sistema de Vigilancia Inteligente</span>
   </header>
 
-  <main class="auth-main">
+  <main class="auth-main" id="main-content" tabindex="-1">
     <section class="auth-card" aria-labelledby="registro-title">
       <div class="auth-card-head">
         <h1 class="auth-title" id="registro-title">Registro de usuario</h1>
@@ -25,50 +28,72 @@
           </div>
 
           <div class="field">
-            <label class="field-label" for="usuario">Usuario *</label>
-            <input class="text-input" type="text" id="usuario" name="usuario" placeholder="Ingrese un nombre de usuario" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-            <p class="field-error" id="usuario-error" hidden></p>
-          </div>
-
-          <div class="field">
-            <label class="field-label" for="correo">Correo electrónico *</label>
-            <input class="text-input" type="email" id="correo" name="correo" placeholder="Ingrese su correo electrónico" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" required>
-            <p class="field-error" id="correo-error" hidden></p>
-          </div>
-
-          <div class="field">
-            <label class="field-label" for="clave">Contraseña *</label>
-            <div class="password-wrap">
-              <input class="text-input" type="password" id="clave" name="clave" placeholder="Ingrese su contraseña" maxlength="72" autocomplete="new-password" required>
-              <button class="password-toggle" type="button" data-toggle-password="clave" aria-controls="clave" aria-label="Mostrar contraseña">Mostrar</button>
+            <label class="field-label" for="usuario">Usuario</label>
+            <div class="input-status-wrap">
+              <input class="text-input" type="text" id="usuario" name="usuario" placeholder="Ingrese un nombre de usuario" maxlength="50" pattern="[A-Za-z0-9]{2,50}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="usuario-error" required>
+              <span class="input-valid-check hidden" id="usuario-check" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
             </div>
-            <p class="field-error" id="clave-error" hidden></p>
+            <p class="field-error" id="usuario-error" role="status" aria-live="polite" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="confirmar-clave">Confirmar contraseña *</label>
-            <div class="password-wrap">
-              <input class="text-input" type="password" id="confirmar-clave" name="confirmar_clave" placeholder="Repita su contraseña" maxlength="72" autocomplete="new-password" required>
-              <button class="password-toggle" type="button" data-toggle-password="confirmar-clave" aria-controls="confirmar-clave" aria-label="Mostrar confirmación de contraseña">Mostrar</button>
+            <label class="field-label" for="correo">Correo electrónico</label>
+            <div class="input-status-wrap">
+              <input class="text-input" type="email" id="correo" name="correo" placeholder="Ingrese su correo electrónico" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="correo-error" required>
+              <span class="input-valid-check hidden" id="correo-check" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
             </div>
-            <p class="field-error" id="confirmar-clave-error" hidden></p>
+            <p class="field-error" id="correo-error" role="status" aria-live="polite" hidden></p>
           </div>
 
-          <button class="btn btn-primary btn-block" type="submit" id="registro-submit">REGISTRAR USUARIO</button>
+          <div class="field">
+            <label class="field-label" for="clave">Contraseña</label>
+            <div class="password-wrap password-wrap-icon input-status-wrap">
+              <input class="text-input" type="password" id="clave" name="clave" placeholder="Ingrese su contraseña" maxlength="72" autocomplete="new-password" aria-describedby="clave-error" required>
+              <span class="input-valid-check hidden" id="clave-check" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <button class="password-toggle password-toggle-icon" type="button" data-toggle-password="clave" aria-controls="clave" aria-pressed="false" aria-label="Mostrar contraseña" data-vi-tooltip="Mostrar contraseña">
+                <svg class="ui-icon icon-eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="ui-icon icon-eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <span class="sr-only" data-toggle-label>Mostrar</span>
+              </button>
+            </div>
+            <p class="field-error" id="clave-error" role="status" aria-live="polite" hidden></p>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="confirmar-clave">Confirmar contraseña</label>
+            <div class="password-wrap password-wrap-icon input-status-wrap">
+              <input class="text-input" type="password" id="confirmar-clave" name="confirmar_clave" placeholder="Repita su contraseña" maxlength="72" autocomplete="new-password" aria-describedby="confirmar-clave-error" required>
+              <span class="input-valid-check hidden" id="confirmar-clave-check" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <button class="password-toggle password-toggle-icon" type="button" data-toggle-password="confirmar-clave" aria-controls="confirmar-clave" aria-pressed="false" aria-label="Mostrar confirmación de contraseña" data-vi-tooltip="Mostrar confirmación de contraseña">
+                <svg class="ui-icon icon-eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="ui-icon icon-eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <span class="sr-only" data-toggle-label>Mostrar</span>
+              </button>
+            </div>
+            <p class="field-error" id="confirmar-clave-error" role="status" aria-live="polite" hidden></p>
+          </div>
+
+          <button class="btn btn-primary btn-block btn-uppercase mt-1" type="submit" id="registro-submit">Registrar cuenta</button>
 
           <hr class="divider">
 
           <div class="action-row">
-            <a class="btn btn-secondary" href="/login">Volver al Inicio de Sesión</a>
+            <a class="btn btn-secondary btn-block" href="/login">Volver al Inicio de Sesión</a>
           </div>
         </form>
       </div>
-
-      <p class="auth-card-foot">* Campos obligatorios. Ambas contraseñas deben coincidir.</p>
     </section>
   </main>
 
-  <script src="/static/js/common.js"></script>
-  <script src="/static/js/registro.js"></script>
+  <script src="/static/js/common.js?v=4.0"></script>
+  <script src="/static/js/registro.js?v=4.0"></script>
 </body>
 </html>

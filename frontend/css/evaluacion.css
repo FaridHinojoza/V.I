@@ -3,16 +3,17 @@
  */
 
 .eval-main {
-  max-width: 1200px;
+  max-width: 1240px;
+  width: 100%;
   margin: 0 auto;
-  padding: var(--space-lg);
+  padding: 16px var(--space-xl) var(--space-xl);
   display: flex;
   flex-direction: column;
-  gap: var(--space-base);
+  gap: 12px;
 }
 
 .eval-upload-bar {
-  padding: 14px 18px;
+  padding: 12px 16px;
 }
 
 .eval-upload-row {
@@ -31,12 +32,15 @@
 
 .eval-file-display {
   flex: 1;
-  min-width: 220px;
-  height: 40px;
+  min-width: 200px;
+  min-height: 44px;
   padding: 8px 12px;
   font-family: var(--font-mono);
   font-size: 13px;
-  background: var(--canvas-soft);
+  background: var(--canvas);
+  border-style: dashed;
+  color: var(--body);
+  cursor: default;
 }
 
 .eval-grid {
@@ -49,15 +53,14 @@
 .eval-panel-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  height: calc(100% - 46px);
+  gap: 10px;
 }
 
 .eval-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
-  min-height: 310px;
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
   background: var(--canvas-soft);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--rounded-md);
@@ -101,20 +104,31 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  border-radius: var(--rounded-md);
+  overflow: hidden;
 }
 
 .eval-table th,
 .eval-table td {
-  padding: 10px 12px;
-  border: 1px solid var(--hairline-strong);
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
   text-align: left;
 }
 
+.eval-table tbody tr:nth-child(even) {
+  background: var(--canvas-soft);
+}
+
 .eval-table thead th {
-  background: var(--surface-strong);
+  background: var(--canvas);
   color: var(--ink);
   font-weight: 600;
   font-size: 12px;
+  border-bottom: 2px solid var(--hairline-strong);
+}
+
+.eval-table thead th:nth-child(2) {
+  border-top: 2px solid var(--primary);
 }
 
 .eval-metric-name {
@@ -124,7 +138,9 @@
 
 .eval-metric-val {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--body-strong);
+  text-align: right;
 }
 
 .eval-gt-note {
@@ -159,10 +175,11 @@
 }
 
 .eval-gt-input {
-  width: 84px;
-  height: 34px;
-  padding: 4px 8px;
+  width: 88px;
+  min-height: 40px;
+  padding: 6px 10px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
 }
 
@@ -173,6 +190,16 @@
 
 @media (max-width: 960px) {
   .eval-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .eval-main {
+    padding: var(--space-sm) var(--space-base) var(--space-lg);
+  }
+
+  .eval-actions-row {
     grid-template-columns: 1fr;
   }
 }

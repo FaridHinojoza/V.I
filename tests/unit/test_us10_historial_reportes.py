@@ -281,7 +281,8 @@ def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
 
     # Figuras 14 y 15
     assert "Filtrar por motivo:" in html
-    assert "Aplicar Filtro" in html
+    assert 'id="filtro-fecha"' in html
+    assert 'id="btn-limpiar-filtros"' in html
     assert "Exportar CSV" in html
     assert "Exportar JSON" in html
     assert 'id="btn-exportar-csv"' in html

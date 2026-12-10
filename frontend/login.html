@@ -4,21 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Iniciar sesión — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.0">
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.1">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
   <header class="top-nav">
-    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep" aria-hidden="true">|</span>Sistema de Vigilancia Inteligente</span>
   </header>
 
-  <main class="auth-main">
+  <main class="auth-main" id="main-content" tabindex="-1">
     <section class="auth-card" aria-labelledby="login-title">
       <div class="auth-card-head">
         <h1 class="auth-title" id="login-title">Bienvenido</h1>
+        <p class="auth-subtitle" id="login-desc">Acceso a la plataforma V.I. Ingrese las credenciales de su cuenta.</p>
       </div>
 
       <div class="auth-card-body">
-        <form id="login-form" class="form-stack" novalidate autocomplete="off">
+        <form id="login-form" class="form-stack" aria-describedby="login-desc" novalidate autocomplete="off">
           <div id="login-success" class="alert alert-success" role="status" aria-live="polite" hidden>
             <p class="alert-heading" id="login-success-title">Usuario registrado exitosamente.</p>
             <p class="alert-text" id="login-success-text">Ingrese sus credenciales para iniciar sesión.</p>
@@ -30,21 +34,36 @@
           </div>
 
           <div class="field">
-            <label class="field-label" for="usuario">Usuario *</label>
-            <input class="text-input" type="text" id="usuario" name="usuario" placeholder="Ingrese su usuario" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-            <p class="field-error" id="usuario-error" hidden></p>
+            <label class="field-label" for="usuario">Usuario</label>
+            <div class="input-icon-wrap">
+              <span class="input-leading-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <input class="text-input" type="text" id="usuario" name="usuario" placeholder="Ingrese su usuario" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="usuario-error" required>
+            </div>
+            <p class="field-error" id="usuario-error" role="status" aria-live="polite" hidden></p>
           </div>
 
           <div class="field">
-            <label class="field-label" for="clave">Contraseña *</label>
-            <div class="password-wrap">
-              <input class="text-input" type="password" id="clave" name="clave" placeholder="Ingrese su contraseña" maxlength="72" autocomplete="current-password" required>
-              <button class="password-toggle" type="button" data-toggle-password="clave" aria-controls="clave" aria-label="Mostrar contraseña">Mostrar</button>
+            <label class="field-label" for="clave">Contraseña</label>
+            <div class="password-wrap password-wrap-icon input-icon-wrap">
+              <span class="input-leading-icon" aria-hidden="true">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input class="text-input" type="password" id="clave" name="clave" placeholder="Ingrese su contraseña" maxlength="72" autocomplete="current-password" aria-describedby="clave-error" required>
+              <button class="password-toggle password-toggle-icon" type="button" data-toggle-password="clave" aria-controls="clave" aria-pressed="false" aria-label="Mostrar contraseña" data-vi-tooltip="Mostrar contraseña">
+                <svg class="ui-icon icon-eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="ui-icon icon-eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                <span class="sr-only" data-toggle-label>Mostrar</span>
+              </button>
             </div>
-            <p class="field-error" id="clave-error" hidden></p>
+            <p class="field-error" id="clave-error" role="status" aria-live="polite" hidden></p>
           </div>
 
-          <button class="btn btn-primary btn-block" type="submit" id="login-submit">INICIAR SESIÓN</button>
+          <button class="btn btn-primary btn-block btn-uppercase mt-1" type="submit" id="login-submit">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            <span>INICIAR SESIÓN</span>
+          </button>
 
           <hr class="divider">
 
@@ -54,12 +73,10 @@
           </div>
         </form>
       </div>
-
-      <p class="auth-card-foot">* Campos obligatorios. Al cerrar el navegador la sesión expira.</p>
     </section>
   </main>
 
-  <script src="/static/js/common.js"></script>
-  <script src="/static/js/login.js"></script>
+  <script src="/static/js/common.js?v=4.0"></script>
+  <script src="/static/js/login.js?v=4.0"></script>
 </body>
 </html>

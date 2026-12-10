@@ -24,8 +24,12 @@
 
   function serverMessage(res, fallbackTitle) {
     if (res.status === 404) { return "El correo electrónico no se encuentra registrado."; }
-    if (res.status === 422) { return "Los datos ingresados no son válidos."; }
-    if (res.status === 502) { return "No se pudo enviar el código por correo electrónico."; }
+    if (res.status === 422) {
+      return "Revise que el correo sea válido, el código tenga 6 dígitos y la contraseña al menos 8 caracteres.";
+    }
+    if (res.status === 502) {
+      return "No se pudo enviar el correo en este momento. Espere unos minutos y presione Reenviar código.";
+    }
     if (res.status === 400 && typeof res.data.detail === "string") { return res.data.detail; }
     return fallbackTitle;
   }

@@ -23,3 +23,7 @@ tmp/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Dependencias de compilación CSS local (Tailwind CLI)
+node_modules/
+

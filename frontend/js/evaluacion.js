@@ -22,8 +22,16 @@
   var nodoError = VI.byId("eval-error");
   var badgeCerco = VI.byId("eval-cerco-badge");
   var placeholder = VI.byId("eval-placeholder");
+  var evalStage = VI.byId("eval-stage");
+  var btnAbrirGuia = VI.byId("btn-abrir-guia");
   var canvas = VI.byId("eval-canvas");
   var ctx = canvas ? canvas.getContext("2d") : null;
+  var guiaCtrl = window.VIGuia
+    ? window.VIGuia.crearGuiaContextual("evaluacion", {
+      btnToggle: btnAbrirGuia,
+      onPersistirCompletada: persistirGuiaCompletada
+    })
+    : null;
   var hintCerco = VI.byId("eval-cerco-hint");
   var btnLimpiar = VI.byId("btn-limpiar-cerco");
   var btnEjecutar = VI.byId("btn-ejecutar-comparativa");
@@ -50,8 +58,26 @@
     return;
   }
 
+  function persistirGuiaCompletada() {
+    var current = VI.getToken();
+    if (!current) { return; }
+    fetch("/api/auth/guia-completada", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + current },
+      keepalive: true
+    }).catch(function () { /* Tolerancia ante desconexión */ });
+  }
+
   fetch("/api/auth/verificar", { headers: { "Authorization": "Bearer " + token } })
-    .then(function (res) { if (!res.ok) { goToLogin(); } })
+    .then(function (res) {
+      if (!res.ok) { goToLogin(); return null; }
+      return res.json().catch(function () { return null; });
+    })
+    .then(function (data) {
+      if (data && data.mostrar_guia === true && guiaCtrl) {
+        guiaCtrl.habilitarAutomatica();
+      }
+    })
     .catch(function () { /* Tolerancia ante intermitencia de red */ });
 
   function mostrarError(msg) {
@@ -93,11 +119,81 @@
     ids.forEach(function (id) { setCelda(id, "--"); });
   }
 
+  function actualizarGuiaEvaluacion(tieneVideo) {
+    if (!guiaCtrl) { return; }
+    if (evaluando || ultimaEvaluacion) {
+      guiaCtrl.mostrar(null);
+      guiaCtrl.completar();
+      return;
+    }
+    if (!tieneVideo) {
+      guiaCtrl.mostrar({
+        objetivo: btnSeleccionar,
+        etiquetaPaso: "Paso 1 de 3",
+        titulo: "Cargue un video de prueba",
+        texto: "Seleccione un archivo .mp4 para extraer el fotograma base."
+      });
+      return;
+    }
+    if (!cercoCerrado) {
+      var textoTrazo = vertices.length < 4
+        ? ("Haga clic sobre el fotograma para marcar los vértices (" + vertices.length + " de 4 mínimos).")
+        : "Haga clic cerca del punto 1 o presione Enter para cerrar el cerco.";
+      guiaCtrl.mostrar({
+        objetivo: evalStage || canvas,
+        posicion: "dentro-arriba",
+        etiquetaPaso: "Paso 2 de 3",
+        titulo: vertices.length < 4 ? "Trace el cerco de evaluación" : "Cierre el cerco virtual",
+        texto: textoTrazo
+      });
+      return;
+    }
+    guiaCtrl.mostrar({
+      objetivo: btnEjecutar,
+      etiquetaPaso: "Paso 3 de 3",
+      titulo: "Ejecute la comparativa dual",
+      texto: "Presione aquí para comparar el rendimiento Con Cerco frente a Escena Completa."
+    });
+  }
+
+  if (btnAbrirGuia && guiaCtrl) {
+    btnAbrirGuia.addEventListener("click", function () {
+      guiaCtrl.alternarManual({
+        objetivo: btnDescargarJson || btnSeleccionar,
+        etiquetaPaso: "Evaluación completada",
+        titulo: "Resultados listos para exportar",
+        texto: "Puede descargar el archivo .json con las métricas o cargar un nuevo video .mp4."
+      });
+    });
+  }
+
   function actualizarControles() {
     var tieneVideo = Boolean(archivoMp4 && imagenBase);
+    if (btnSeleccionar) {
+      btnSeleccionar.classList.toggle("btn-primary", !tieneVideo);
+      btnSeleccionar.classList.toggle("btn-secondary", tieneVideo);
+    }
     if (btnLimpiar) { btnLimpiar.disabled = !tieneVideo || evaluando || vertices.length === 0; }
-    if (btnEjecutar) { btnEjecutar.disabled = !tieneVideo || !cercoCerrado || evaluando; }
-    if (btnDescargarJson) { btnDescargarJson.disabled = !ultimaEvaluacion || evaluando; }
+    if (btnEjecutar) {
+      btnEjecutar.disabled = !tieneVideo || !cercoCerrado || evaluando;
+      var ejecutarEsSiguiente = tieneVideo && cercoCerrado && !ultimaEvaluacion && !evaluando;
+      btnEjecutar.classList.toggle("btn-primary", ejecutarEsSiguiente);
+      btnEjecutar.classList.toggle("btn-secondary", !ejecutarEsSiguiente);
+      if (window.VI && window.VI.setTooltip) {
+        var razonEval = evaluando
+          ? "Evaluación comparativa en curso."
+          : (!tieneVideo
+            ? "Cargue un video .mp4 para habilitar la comparativa dual."
+            : "Cierre un cerco virtual de 4 a 6 vértices sobre el fotograma para continuar.");
+        window.VI.setTooltip(btnEjecutar, razonEval, true);
+      }
+    }
+    if (btnDescargarJson) {
+      btnDescargarJson.disabled = !ultimaEvaluacion || evaluando;
+      var descargarEsSiguiente = Boolean(ultimaEvaluacion) && !evaluando;
+      btnDescargarJson.classList.toggle("btn-primary", descargarEsSiguiente);
+      btnDescargarJson.classList.toggle("btn-secondary", !descargarEsSiguiente);
+    }
     if (badgeCerco) {
       badgeCerco.textContent = tieneVideo
         ? ("Vértices: " + vertices.length + " / 6 (Mín. 4)")
@@ -108,6 +204,7 @@
         ? (cercoCerrado ? "eval-canvas eval-canvas-closed" : "eval-canvas")
         : "eval-canvas hidden";
     }
+    actualizarGuiaEvaluacion(tieneVideo);
   }
 
   function renderizarEscena() {
@@ -157,7 +254,7 @@
 
   function cerrarCercoEvaluacion() {
     if (vertices.length < 4) {
-      if (hintCerco) { hintCerco.textContent = "Bloqueado: marque al menos 4 vértices para cerrar el cerco."; }
+      if (hintCerco) { hintCerco.textContent = "Marque al menos 4 vértices sobre el fotograma para cerrar el cerco."; }
       return;
     }
     cercoCerrado = true;
@@ -190,7 +287,7 @@
   function cargarPrimerFotogramaMp4(file) {
     mostrarError("");
     if (!file || !file.name.toLowerCase().endsWith(".mp4")) {
-      mostrarError("Formato no permitido: seleccione exclusivamente un archivo de video .mp4 (RNF-06).");
+      mostrarError("Formato no compatible. Seleccione exclusivamente un archivo de video con extensión .mp4.");
       return;
     }
 
@@ -245,7 +342,7 @@
 
     videoTemp.addEventListener("error", function () {
       URL.revokeObjectURL(blobUrl);
-      mostrarError("No se pudo leer el primer fotograma del archivo .mp4 seleccionado.");
+      mostrarError("No se pudo leer el primer fotograma del video .mp4. Verifique que el archivo no esté dañado y use codificación MP4 estándar.");
     }, { once: true });
   }
 
@@ -303,8 +400,9 @@
       pillEstado.className = "badge-pill";
     }
     if (hintCerco) {
-      hintCerco.textContent = "Ejecutando YOLO + ByteTrack en CPU (Con Cerco vs. Escena Completa)...";
+      hintCerco.textContent = "Analizando el video en modo comparativo (Con Cerco y Escena Completa)...";
     }
+    if (btnEjecutar) { btnEjecutar.setAttribute("aria-busy", "true"); }
     actualizarControles();
 
     var posReales = Math.max(0, parseInt(inputGtPositivos ? inputGtPositivos.value : "0", 10) || 0);
@@ -331,11 +429,13 @@
       })
       .then(function (data) {
         evaluando = false;
+        if (btnEjecutar) { btnEjecutar.removeAttribute("aria-busy"); }
         poblarResultados(data);
         actualizarControles();
       })
       .catch(function (err) {
         evaluando = false;
+        if (btnEjecutar) { btnEjecutar.removeAttribute("aria-busy"); }
         if (pillEstado) {
           pillEstado.textContent = "Error en evaluación";
           pillEstado.className = "badge-pill badge-pill-error";
@@ -403,6 +503,24 @@
       }
       actualizarControles();
       renderizarEscena();
+    });
+
+    canvas.addEventListener("keydown", function (ev) {
+      if (!imagenBase || cercoCerrado || evaluando) { return; }
+      if ((ev.key === "Backspace" || ev.key === "Delete") && vertices.length > 0) {
+        ev.preventDefault();
+        vertices.pop();
+        if (hintCerco) {
+          hintCerco.textContent = vertices.length > 0
+            ? ("Último vértice deshecho. Quedan " + vertices.length + " de 6 vértices.")
+            : "Haga clic sobre el fotograma para trazar de 4 a 6 vértices.";
+        }
+        actualizarControles();
+        renderizarEscena();
+      } else if (ev.key === "Enter" && vertices.length >= 4) {
+        ev.preventDefault();
+        cerrarCercoEvaluacion();
+      }
     });
   }
 

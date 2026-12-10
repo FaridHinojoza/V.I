@@ -35,7 +35,9 @@
     if (value === "" || value.trim() === "") { return "La contraseña es obligatoria."; }
     if (hasUnsafeContent(value, true)) { return "La contraseña contiene caracteres o patrones no permitidos."; }
     if (value.length < minChars) { return "La contraseña debe tener al menos " + minChars + " caracteres."; }
-    if (new TextEncoder().encode(value).length > 72) { return "La contraseña no debe superar los 72 bytes."; }
+    if (new TextEncoder().encode(value).length > 72) {
+      return "La contraseña es demasiado larga (máximo 72 caracteres estándar; menos con tildes o símbolos). Acórtela e intente nuevamente.";
+    }
     return "";
   }
 
@@ -110,14 +112,287 @@
   function setupPasswordToggles() {
     var buttons = document.querySelectorAll("[data-toggle-password]");
     Array.prototype.forEach.call(buttons, function (button) {
+      var baseLabel = button.getAttribute("aria-label") || "Mostrar contraseña";
+      var labelEl = button.querySelector("[data-toggle-label]");
+      var eyeShow = button.querySelector(".icon-eye-show");
+      var eyeHide = button.querySelector(".icon-eye-hide");
       button.addEventListener("click", function () {
         var input = byId(button.getAttribute("data-toggle-password"));
         if (!input) { return; }
         var showing = input.getAttribute("type") === "text";
+        var nextLabel = showing ? baseLabel : baseLabel.replace(/^Mostrar/i, "Ocultar");
         input.setAttribute("type", showing ? "password" : "text");
-        button.textContent = showing ? "Mostrar" : "Ocultar";
+        if (labelEl) {
+          labelEl.textContent = showing ? "Mostrar" : "Ocultar";
+        } else {
+          button.textContent = showing ? "Mostrar" : "Ocultar";
+        }
+        if (eyeShow && eyeHide) {
+          eyeShow.classList.toggle("hidden", !showing);
+          eyeHide.classList.toggle("hidden", showing);
+        }
+        button.setAttribute("aria-pressed", showing ? "false" : "true");
+        button.setAttribute("aria-label", nextLabel);
+        setTooltip(button, nextLabel, false);
       });
     });
+  }
+
+  /* ---- Tooltips editoriales globales (reemplazan popups nativos del navegador) ---- */
+
+  var tooltipNode = null;
+  var tooltipTarget = null;
+
+  function ensureTooltipNode() {
+    if (tooltipNode) { return tooltipNode; }
+    tooltipNode = document.createElement("div");
+    tooltipNode.id = "vi-global-tooltip";
+    tooltipNode.className = "vi-tooltip";
+    tooltipNode.setAttribute("role", "tooltip");
+    tooltipNode.setAttribute("aria-hidden", "true");
+    document.body.appendChild(tooltipNode);
+    return tooltipNode;
+  }
+
+  function isElementDisabled(el) {
+    return Boolean(el && (el.disabled === true || el.getAttribute("aria-disabled") === "true"));
+  }
+
+  function upgradeElementTitle(el) {
+    if (!el || !el.hasAttribute || !el.hasAttribute("title")) { return; }
+    var raw = (el.getAttribute("title") || "").trim();
+    el.removeAttribute("title");
+    if (!raw) { return; }
+    if (!el.hasAttribute("data-vi-tooltip") && !el.hasAttribute("data-vi-tooltip-disabled")) {
+      el.setAttribute("data-vi-tooltip", raw);
+    }
+  }
+
+  function resolveTooltipData(el) {
+    if (!el || el.nodeType !== 1) { return null; }
+    upgradeElementTitle(el);
+    var disabledText = el.getAttribute("data-vi-tooltip-disabled");
+    if (disabledText && isElementDisabled(el)) {
+      return { el: el, text: disabledText, isDisabled: true };
+    }
+    var infoText = el.getAttribute("data-vi-tooltip");
+    if (infoText) {
+      return { el: el, text: infoText, isDisabled: false };
+    }
+    return null;
+  }
+
+  function findTooltipFromPoint(x, y) {
+    if (typeof document.elementsFromPoint !== "function") { return null; }
+    var stack = document.elementsFromPoint(x, y);
+    for (var i = 0; i < stack.length; i++) {
+      var found = resolveTooltipData(stack[i]);
+      if (found) { return found; }
+    }
+    return null;
+  }
+
+  function hideTooltip() {
+    tooltipTarget = null;
+    if (!tooltipNode) { return; }
+    tooltipNode.className = "vi-tooltip";
+    tooltipNode.setAttribute("aria-hidden", "true");
+  }
+
+  function showTooltip(info) {
+    if (!info || !info.el || !info.text) { hideTooltip(); return; }
+    var tip = ensureTooltipNode();
+    tooltipTarget = info.el;
+    tip.textContent = info.text;
+    tip.className = "vi-tooltip vi-tooltip-visible" + (info.isDisabled ? " vi-tooltip-disabled" : "");
+    tip.setAttribute("aria-hidden", "false");
+
+    var rect = info.el.getBoundingClientRect();
+    var tipRect = tip.getBoundingClientRect();
+    var margin = 10;
+    var left = rect.left + (rect.width - tipRect.width) / 2;
+    left = Math.max(margin, Math.min(window.innerWidth - tipRect.width - margin, left));
+    var top = rect.top - tipRect.height - 8;
+    if (top < margin) { top = rect.bottom + 8; }
+    if (top + tipRect.height > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - tipRect.height - margin);
+    }
+    tip.style.left = Math.round(left) + "px";
+    tip.style.top = Math.round(top) + "px";
+  }
+
+  function setTooltip(el, text, onlyWhenDisabled) {
+    if (!el) { return; }
+    el.removeAttribute("title");
+    var attr = onlyWhenDisabled ? "data-vi-tooltip-disabled" : "data-vi-tooltip";
+    if (text) {
+      el.setAttribute(attr, text);
+    } else {
+      el.removeAttribute(attr);
+    }
+    if (tooltipTarget === el) {
+      var updated = resolveTooltipData(el);
+      if (updated) { showTooltip(updated); } else { hideTooltip(); }
+    }
+  }
+
+  function setupEditorialTooltips() {
+    var titled = document.querySelectorAll("[title]");
+    Array.prototype.forEach.call(titled, upgradeElementTitle);
+
+    document.addEventListener("pointermove", function (ev) {
+      if (ev.pointerType === "touch") { return; }
+      var info = findTooltipFromPoint(ev.clientX, ev.clientY);
+      if (!info) {
+        if (tooltipTarget) { hideTooltip(); }
+        return;
+      }
+      if (tooltipTarget !== info.el || (tooltipNode && tooltipNode.textContent !== info.text)) {
+        showTooltip(info);
+      }
+    }, { passive: true });
+
+    document.addEventListener("focusin", function (ev) {
+      var info = resolveTooltipData(ev.target);
+      if (info) { showTooltip(info); } else { hideTooltip(); }
+    });
+    document.addEventListener("focusout", hideTooltip);
+    document.addEventListener("pointerdown", hideTooltip);
+    document.addEventListener("mouseleave", hideTooltip);
+    window.addEventListener("scroll", hideTooltip, true);
+    window.addEventListener("blur", hideTooltip);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { hideTooltip(); }
+    });
+  }
+
+  /* ---- Accesibilidad: trampa de foco para modales y estado ocupado ---- */
+
+  var FOCUSABLE_SEL = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";
+
+  function createFocusTrap(modalEl, onEscape) {
+    var previousFocus = null;
+    var active = false;
+
+    function onKeyDown(ev) {
+      if (!active || !modalEl) { return; }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        if (onEscape) { onEscape(); }
+        return;
+      }
+      if (ev.key !== "Tab") { return; }
+      var focusables = modalEl.querySelectorAll(FOCUSABLE_SEL);
+      if (!focusables.length) { return; }
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    }
+
+    return {
+      activate: function () {
+        if (!modalEl || active) { return; }
+        previousFocus = document.activeElement;
+        active = true;
+        document.addEventListener("keydown", onKeyDown);
+        var focusables = modalEl.querySelectorAll(FOCUSABLE_SEL);
+        if (focusables.length) { focusables[0].focus(); }
+      },
+      deactivate: function () {
+        if (!active) { return; }
+        active = false;
+        document.removeEventListener("keydown", onKeyDown);
+        if (previousFocus && typeof previousFocus.focus === "function") {
+          previousFocus.focus();
+        }
+        previousFocus = null;
+      }
+    };
+  }
+
+  function setBusy(buttonEl, isBusy, busyLabel) {
+    if (!buttonEl) { return; }
+    if (isBusy) {
+      if (!buttonEl.dataset.viOriginalText) {
+        buttonEl.dataset.viOriginalText = buttonEl.textContent;
+      }
+      buttonEl.setAttribute("aria-busy", "true");
+      buttonEl.disabled = true;
+      if (busyLabel) { buttonEl.textContent = busyLabel; }
+    } else {
+      buttonEl.removeAttribute("aria-busy");
+      buttonEl.disabled = false;
+      if (buttonEl.dataset.viOriginalText) {
+        buttonEl.textContent = buttonEl.dataset.viOriginalText;
+        delete buttonEl.dataset.viOriginalText;
+      }
+    }
+  }
+
+  /* ---- Notificación flotante editorial (Toast, sin innerHTML) ---- */
+
+  var toastNode = null;
+  var toastTimer = null;
+
+  function ensureToastNode() {
+    if (toastNode) { return toastNode; }
+    toastNode = document.createElement("div");
+    toastNode.id = "vi-global-toast";
+    toastNode.className = "vi-toast";
+    toastNode.setAttribute("role", "status");
+    toastNode.setAttribute("aria-live", "polite");
+    document.body.appendChild(toastNode);
+    return toastNode;
+  }
+
+  function createToastIcon(variant) {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "ui-icon-sm");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.4");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    if (variant === "error") {
+      var c = document.createElementNS(ns, "circle");
+      c.setAttribute("cx", "12"); c.setAttribute("cy", "12"); c.setAttribute("r", "9");
+      var l1 = document.createElementNS(ns, "line");
+      l1.setAttribute("x1", "12"); l1.setAttribute("y1", "8"); l1.setAttribute("x2", "12"); l1.setAttribute("y2", "12");
+      var l2 = document.createElementNS(ns, "line");
+      l2.setAttribute("x1", "12"); l2.setAttribute("y1", "16"); l2.setAttribute("x2", "12.01"); l2.setAttribute("y2", "16");
+      svg.appendChild(c); svg.appendChild(l1); svg.appendChild(l2);
+    } else {
+      var p = document.createElementNS(ns, "polyline");
+      p.setAttribute("points", "20 6 9 17 4 12");
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function showToast(message, variant, durationMs) {
+    if (!message) { return; }
+    var node = ensureToastNode();
+    if (toastTimer) { window.clearTimeout(toastTimer); toastTimer = null; }
+    node.textContent = "";
+    node.appendChild(createToastIcon(variant));
+    var span = document.createElement("span");
+    span.textContent = message;
+    node.appendChild(span);
+    var mod = variant === "error" ? " vi-toast-error" : " vi-toast-success";
+    node.className = "vi-toast vi-toast-visible" + mod;
+    toastTimer = window.setTimeout(function () {
+      node.className = "vi-toast" + mod;
+      toastTimer = null;
+    }, durationMs || 3500);
   }
 
   window.VI = {
@@ -133,8 +408,15 @@
     byId: byId,
     showFieldError: showFieldError,
     showAlert: showAlert,
-    hideAlert: hideAlert
+    hideAlert: hideAlert,
+    createFocusTrap: createFocusTrap,
+    setBusy: setBusy,
+    setTooltip: setTooltip,
+    showToast: showToast
   };
 
-  document.addEventListener("DOMContentLoaded", setupPasswordToggles);
+  document.addEventListener("DOMContentLoaded", function () {
+    setupPasswordToggles();
+    setupEditorialTooltips();
+  });
 })();

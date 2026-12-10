@@ -293,3 +293,85 @@ def test_vistas_login_y_registro_y_headers() -> None:
         json={"usuario": "u_hdr", "correo": "uh@espe.edu.ec", "clave": "ClaveSegura123", "confirmar_clave": "ClaveSegura123"},
     )
     assert api_res.headers.get("Cache-Control") == "no-store"
+
+
+def test_disponibilidad_usuario_y_correo_en_vivo() -> None:
+    """Verifica GET /api/auth/disponibilidad para usuarios/correos libres, ocupados y payloads inválidos."""
+    client, _, _ = _make_client()
+
+    res_libre = client.get("/api/auth/disponibilidad?usuario=nuevo2026&correo=nuevo@espe.edu.ec")
+    assert res_libre.status_code == 200
+    assert res_libre.json() == {"usuario_disponible": True, "correo_disponible": True}
+
+    assert client.post(
+        "/api/auth/registro",
+        json={
+            "usuario": "nuevo2026",
+            "correo": "nuevo@espe.edu.ec",
+            "clave": "ClaveSegura123!",
+            "confirmar_clave": "ClaveSegura123!",
+        },
+    ).status_code == 201
+
+    res_user_dup = client.get("/api/auth/disponibilidad?usuario=nuevo2026")
+    assert res_user_dup.status_code == 200
+    assert res_user_dup.json() == {"usuario_disponible": False, "correo_disponible": None}
+
+    res_mail_dup = client.get("/api/auth/disponibilidad?correo=NUEVO@espe.edu.ec")
+    assert res_mail_dup.status_code == 200
+    assert res_mail_dup.json() == {"usuario_disponible": None, "correo_disponible": False}
+
+    res_nosql = client.get("/api/auth/disponibilidad?usuario=$ne")
+    assert res_nosql.status_code == 422
+
+
+def test_guia_primer_inicio_sesion_y_persistencia() -> None:
+    """Verifica que mostrar_guia sea True solo en el primer inicio y False tras completarla."""
+    client, _, _ = _make_client()
+
+    assert client.post(
+        "/api/auth/registro",
+        json={
+            "usuario": "guiauser1",
+            "correo": "guia1@espe.edu.ec",
+            "clave": "ClaveSegura123!",
+            "confirmar_clave": "ClaveSegura123!",
+        },
+    ).status_code == 201
+
+    # Primer inicio de sesión -> mostrar_guia debe ser True
+    r_login1 = client.post(
+        "/api/auth/login",
+        json={"usuario": "guiauser1", "clave": "ClaveSegura123!"},
+    )
+    assert r_login1.status_code == 200
+    t1 = r_login1.json()["token"]
+
+    r_ver1 = client.get("/api/auth/verificar", headers={"Authorization": f"Bearer {t1}"})
+    assert r_ver1.status_code == 200
+    assert r_ver1.json()["mostrar_guia"] is True
+
+    # Sin token -> 401
+    assert client.post("/api/auth/guia-completada").status_code == 401
+
+    # Marcar guía completada -> 200 y persistido en usuarios
+    r_done = client.post("/api/auth/guia-completada", headers={"Authorization": f"Bearer {t1}"})
+    assert r_done.status_code == 200
+    assert r_done.json()["guia_completada"] is True
+
+    # Verificación en misma sesión -> mostrar_guia ahora es False
+    r_ver2 = client.get("/api/auth/verificar", headers={"Authorization": f"Bearer {t1}"})
+    assert r_ver2.status_code == 200
+    assert r_ver2.json()["mostrar_guia"] is False
+
+    # Cerrar sesión e iniciar una segunda sesión -> mostrar_guia sigue siendo False
+    assert client.post("/api/auth/logout", headers={"Authorization": f"Bearer {t1}"}).status_code == 200
+    r_login2 = client.post(
+        "/api/auth/login",
+        json={"usuario": "guiauser1", "clave": "ClaveSegura123!"},
+    )
+    assert r_login2.status_code == 200
+    t2 = r_login2.json()["token"]
+    r_ver3 = client.get("/api/auth/verificar", headers={"Authorization": f"Bearer {t2}"})
+    assert r_ver3.status_code == 200
+    assert r_ver3.json()["mostrar_guia"] is False

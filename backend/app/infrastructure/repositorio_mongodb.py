@@ -217,6 +217,7 @@ class RepositorioMongoDB:
             "password_hash": password_hash,
             "token_sesion_unica": "",
             "codigo_recuperacion": "",
+            "guia_completada": False,
         }
 
         try:
@@ -249,6 +250,7 @@ class RepositorioMongoDB:
             "password_hash": password_hash,
             "token_sesion_unica": "",
             "codigo_recuperacion": "",
+            "guia_completada": False,
         }
         return self.colUsuarios.insert_one(documento).inserted_id
 
@@ -265,6 +267,15 @@ class RepositorioMongoDB:
         if correo == "":
             return None
         return self.colUsuarios.find_one({"correo": correo})
+
+    def marcarGuiaCompletada(self, usuario: str) -> bool:
+        """Persiste que la cuenta ya completó o descartó la guía de primer inicio."""
+        self._validar_str(usuario, "usuario", permitir_vacio=False, prohibir_dolar=True)
+        resultado = self.colUsuarios.update_one(
+            {"usuario": usuario},
+            {"$set": {"guia_completada": True}},
+        )
+        return resultado.matched_count == 1
 
     def actualizarTokenSesionUnica(self, usuario: str, token: str) -> bool:
         """Persiste el token_sesion_unica para el usuario indicado."""

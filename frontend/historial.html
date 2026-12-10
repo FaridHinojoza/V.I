@@ -4,67 +4,141 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Historial de Alertas y Reportes — V.I Sistema de Vigilancia Inteligente</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=1.8">
-  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=1.8">
-  <link rel="stylesheet" href="/static/css/historial.css?v=1.8">
+  <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/visor_alerta.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/historial.css?v=4.8">
 </head>
 <body>
-  <header class="top-nav">
-    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep">|</span>Sistema de Vigilancia Inteligente</span>
-    <button class="btn btn-secondary" type="button" id="logout-button">Cerrar Sesión</button>
+  <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
+
+  <header class="top-nav top-nav-app">
+    <span class="brand"><span class="brand-mark">V.I</span><span class="brand-sep" aria-hidden="true">|</span>Vigilancia Inteligente</span>
+    <nav class="top-nav-tabs" aria-label="Navegación principal">
+      <div class="tabs-group">
+        <button class="tab" type="button" id="tab-monitoreo">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>Monitoreo en Vivo</span>
+        </button>
+        <button class="tab" type="button" id="tab-evaluacion">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Modo Evaluación</span>
+        </button>
+        <button class="tab tab-active" type="button" aria-current="page">
+          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Historial y Reportes</span>
+        </button>
+      </div>
+    </nav>
+    <div class="top-nav-actions">
+      <button class="btn btn-secondary" type="button" id="logout-button">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Cerrar Sesión</span>
+      </button>
+    </div>
   </header>
 
-  <nav class="tabs-bar" aria-label="Navegación principal">
-    <button class="tab" type="button" id="tab-monitoreo">Monitoreo en Vivo</button>
-    <button class="tab" type="button" id="tab-evaluacion">Modo Evaluación</button>
-    <button class="tab tab-active" type="button" aria-current="page">Historial y Reportes</button>
-  </nav>
+  <main class="hist-main" id="main-content" tabindex="-1">
+    <h1 class="sr-only">Historial de Alertas de Merodeo y Exportación de Reportes</h1>
 
-  <main class="hist-main">
     <section class="panel hist-filter-bar" aria-label="Filtros y exportación de historial">
       <div class="hist-filter-row">
         <div class="hist-filter-left">
-          <label class="hist-filter-label" for="filtro-motivo">Filtrar por motivo:</label>
-          <select class="text-input hist-select" id="filtro-motivo">
-            <option value="">Todos los eventos</option>
-            <option value="Exceso de tiempo de permanencia">Exceso de tiempo de permanencia</option>
-            <option value="Trayectoria recurrente">Trayectoria recurrente</option>
-          </select>
-          <button class="btn btn-secondary" type="button" id="btn-aplicar-filtro">Aplicar Filtro</button>
+          <div class="hist-filter-group">
+            <label class="hist-filter-label" for="filtro-motivo">Filtrar por motivo:</label>
+            <select class="text-input hist-select" id="filtro-motivo" aria-describedby="hist-error">
+              <option value="">Todos los eventos</option>
+              <option value="Exceso de tiempo de permanencia">Exceso de tiempo de permanencia</option>
+              <option value="Trayectoria recurrente">Trayectoria recurrente</option>
+            </select>
+          </div>
+          <div class="hist-filter-group">
+            <span class="hist-filter-label" id="filtro-fecha-label">Fecha:</span>
+            <div class="cal-picker" id="filtro-fecha-picker">
+              <input type="hidden" id="filtro-fecha" value="">
+              <button
+                class="text-input cal-trigger"
+                type="button"
+                id="btn-filtro-fecha"
+                aria-labelledby="filtro-fecha-label filtro-fecha-texto"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="calendario-popover"
+              >
+                <span class="cal-trigger-text hist-date-placeholder" id="filtro-fecha-texto">Todas las fechas</span>
+                <svg class="ui-icon-sm cal-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </button>
+              <div class="cal-popover hidden" id="calendario-popover" role="dialog" aria-label="Selector de fecha"></div>
+            </div>
+          </div>
+          <button class="btn btn-secondary hidden" type="button" id="btn-limpiar-filtros">Limpiar filtros</button>
         </div>
         <div class="hist-export-actions">
-          <button class="btn btn-secondary" type="button" id="btn-exportar-csv">Exportar CSV</button>
-          <button class="btn btn-primary" type="button" id="btn-exportar-json">Exportar JSON</button>
+          <div class="hist-export-dropdown" id="exportar-dropdown">
+            <button
+              class="btn btn-primary"
+              type="button"
+              id="btn-exportar-menu"
+              data-vi-tooltip-disabled="No existen alertas registradas para exportar."
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="menu-exportar"
+            >
+              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Exportar</span>
+              <svg class="ui-icon-sm hist-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="hist-export-menu hidden" id="menu-exportar" role="menu" aria-labelledby="btn-exportar-menu">
+              <button class="hist-export-item" type="button" id="btn-exportar-csv" role="menuitem">
+                <span>Exportar CSV</span>
+                <span class="hist-export-ext">.csv</span>
+              </button>
+              <button class="hist-export-item" type="button" id="btn-exportar-json" role="menuitem">
+                <span>Exportar JSON</span>
+                <span class="hist-export-ext">.json</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-      <p class="field-error" id="hist-error" hidden></p>
+      <p class="field-error" id="hist-error" role="alert" aria-live="assertive" hidden></p>
     </section>
 
     <div class="hist-grid">
       <section class="panel" aria-labelledby="hist-tabla-title">
         <div class="panel-head">
           <h2 class="panel-title" id="hist-tabla-title">HISTORIAL DE ALERTAS DE MERODEO</h2>
-          <span class="badge-pill" id="hist-total-badge">0 eventos</span>
+          <span class="badge-pill" id="hist-total-badge" role="status" aria-live="polite">0 eventos</span>
         </div>
         <div class="panel-body hist-table-body">
           <div class="empty-state" id="historial-vacio">
             <strong>Sin alertas registradas</strong>
             <span>No existen eventos de merodeo para el criterio seleccionado.</span>
+            <span class="empty-state-hint">Cambie el filtro de motivo o registre nuevas alertas desde Monitoreo en Vivo.</span>
           </div>
           <div class="hist-table-wrap hidden" id="historial-tabla-wrap">
             <table class="hist-table">
+              <caption class="sr-only">Listado histórico de alertas de merodeo de la cuenta activa</caption>
               <thead>
                 <tr>
-                  <th>Fecha y Hora</th>
-                  <th>Identificador</th>
-                  <th>Motivo de Alerta</th>
-                  <th>Estancia</th>
-                  <th>Evidencia</th>
+                  <th scope="col">Fecha y Hora</th>
+                  <th scope="col">Identificador</th>
+                  <th scope="col">Motivo de Alerta</th>
+                  <th scope="col">Estancia</th>
+                  <th scope="col">Evidencia</th>
                 </tr>
               </thead>
               <tbody id="historial-tbody"></tbody>
             </table>
           </div>
+          <nav class="hist-pagination hidden" id="historial-paginacion" aria-label="Paginación del historial de alertas">
+            <span class="hist-page-info" id="hist-page-info" role="status" aria-live="polite">Mostrando 0–0 de 0 eventos</span>
+            <div class="hist-page-controls">
+              <button class="btn btn-secondary hist-page-btn" type="button" id="btn-pag-anterior" aria-label="Página anterior" data-vi-tooltip-disabled="Ya se encuentra en la primera página.">Anterior</button>
+              <div class="hist-page-numbers" id="hist-page-numbers"></div>
+              <button class="btn btn-secondary hist-page-btn" type="button" id="btn-pag-siguiente" aria-label="Página siguiente" data-vi-tooltip-disabled="Ya se encuentra en la última página.">Siguiente</button>
+            </div>
+          </nav>
         </div>
       </section>
 
@@ -82,7 +156,7 @@
               <img
                 id="preview-imagen-jpg"
                 class="hist-preview-img"
-                alt="Vista previa de captura fotográfica .jpg de la alerta seleccionada"
+                alt="Vista previa de captura fotográfica de la alerta seleccionada"
               >
             </div>
             <div class="hist-detail-box">
@@ -92,7 +166,7 @@
               <p class="hist-detail-line">Tiempo en cerco: <strong id="preview-tiempo">0.0 segundos</strong></p>
               <p class="hist-detail-line">Fecha y hora: <strong id="preview-fecha-hora">--/--/---- - --:--:--</strong></p>
             </div>
-            <button class="btn btn-primary btn-block" type="button" id="btn-ampliar-captura">AMPLIAR CAPTURA</button>
+            <button class="btn btn-primary btn-block btn-uppercase" type="button" id="btn-ampliar-captura">AMPLIAR CAPTURA</button>
           </div>
         </div>
       </section>
@@ -109,14 +183,14 @@
     <div class="modal-visor">
       <div class="modal-visor-header">
         <h2 class="modal-visor-title" id="visor-modal-title">VISOR DE EVIDENCIA FOTOGRÁFICA</h2>
-        <button class="modal-visor-close" type="button" id="visor-cerrar-x" aria-label="Cerrar visor">X</button>
+        <button class="modal-visor-close" type="button" id="visor-cerrar-x" aria-label="Cerrar visor de evidencia"><span aria-hidden="true">&times;</span></button>
       </div>
       <div class="modal-visor-body">
         <div class="modal-visor-media">
           <img
             id="visor-imagen-jpg"
             class="modal-visor-img"
-            alt="Evidencia fotográfica .jpg ampliada de la alerta seleccionada"
+            alt="Evidencia fotográfica ampliada de la alerta seleccionada"
           >
         </div>
         <div class="modal-visor-side">
@@ -147,20 +221,20 @@
                 <span class="visor-dato-label">Archivo</span>
                 <span class="visor-dato-valor visor-dato-mono" id="visor-archivo">alerta.jpg</span>
               </div>
-              <p class="visor-estado-carga" id="visor-estado-carga" aria-live="polite"></p>
+              <p class="visor-estado-carga" id="visor-estado-carga" role="status" aria-live="polite"></p>
             </div>
           </div>
           <div class="visor-acciones">
-            <button class="btn btn-primary btn-block" type="button" id="visor-descargar-jpg">DESCARGAR IMAGEN .JPG</button>
-            <button class="btn btn-secondary btn-block" type="button" id="visor-cerrar-btn">Cerrar</button>
+            <button class="btn btn-primary btn-block btn-uppercase" type="button" id="visor-descargar-jpg" data-vi-tooltip-disabled="No hay captura disponible para descargar.">DESCARGAR IMAGEN .JPG</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="/static/js/common.js?v=1.8"></script>
-  <script src="/static/js/components/alertas_panel.js?v=1.8"></script>
-  <script src="/static/js/historial.js?v=1.8"></script>
+  <script src="/static/js/common.js?v=4.0"></script>
+  <script src="/static/js/components/alertas_panel.js?v=4.0"></script>
+  <script src="/static/js/components/calendario_picker.js?v=4.0"></script>
+  <script src="/static/js/historial.js?v=4.0"></script>
 </body>
 </html>

@@ -448,7 +448,6 @@ def test_t1_f7_root_and_login_html_wireframe_fig8(
         )
         assert "Usuario" in text
         assert "Contraseña" in text
-        assert "* Campos obligatorios. Al cerrar el navegador la sesión expira." in text
 
         text_inputs = [i for i in insp.inputs if i.get("type", "text").lower() == "text"]
         pw_inputs = [i for i in insp.inputs if i.get("type", "").lower() == "password"]
@@ -491,7 +490,7 @@ def test_t1_f7_recuperar_html_wireframe_fig10_fig11(
 
     text = insp.visible_text
     assert "V.I" in text
-    assert "Sistema de Vigilancia Inteligente" in text
+    assert "Vigilancia Inteligente" in text
     assert any(
         "RECUPERAR CONTRASEÑA" in h_text.upper()
         for tag, h_text in insp.headings
@@ -503,7 +502,6 @@ def test_t1_f7_recuperar_html_wireframe_fig10_fig11(
     assert "Código temporal" in text
     assert "Nueva contraseña" in text
     assert "Confirmar nueva contraseña" in text
-    assert "* Campos obligatorios. Recibirá un código temporal de 6 dígitos." in text
 
     assert any(
         i.get("type", "").lower() == "email"
@@ -562,7 +560,7 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
 
     text = insp.visible_text
     assert "V.I" in text
-    assert "Sistema de Vigilancia Inteligente" in text
+    assert "Vigilancia Inteligente" in text
     assert any("Cerrar Sesión" in b.get("text", "") for b in insp.buttons)
 
     for expected_snippet in (

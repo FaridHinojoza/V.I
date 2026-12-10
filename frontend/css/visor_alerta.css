@@ -47,30 +47,33 @@
 }
 
 .alerta-meta-head {
-  font-size: 13px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
-  font-family: var(--font-mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .alerta-meta-motivo {
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--body);
   line-height: 1.35;
 }
 
 .alerta-meta-estancia {
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
   color: var(--muted);
-  font-family: var(--font-mono);
 }
 
 .alerta-btn-ver {
-  height: 34px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 14px;
   font-size: 13px;
 }
 
@@ -121,15 +124,16 @@
 }
 
 .modal-visor-close {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid var(--hairline-strong);
-  border-radius: var(--rounded-xs);
+  border-radius: var(--rounded-sm);
   background: var(--surface-card);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -138,6 +142,12 @@
 
 .modal-visor-close:hover {
   background: var(--canvas);
+  border-color: var(--ink);
+}
+
+.modal-visor-close:focus-visible {
+  outline: 2px solid var(--canvas);
+  outline-offset: 2px;
 }
 
 .modal-visor-body {

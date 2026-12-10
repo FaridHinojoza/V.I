@@ -1,0 +1,149 @@
+/* Guía contextual no bloqueante (Coach Marks paso a paso — DESIGN.md).
+ * Cero box-shadow, borde 1px editorial y contraste WCAG 2.1 AA >= 4.5:1.
+ */
+
+.guia-coach {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1100;
+  width: min(304px, calc(100vw - 24px));
+  padding: 12px 14px;
+  background: var(--surface-card);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--rounded-md);
+  font-family: var(--font-sans);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s ease;
+  pointer-events: auto;
+}
+
+.guia-coach-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.guia-coach-canvas {
+  width: min(360px, calc(100vw - 32px));
+  background: rgba(255, 255, 255, 0.96);
+  pointer-events: none;
+}
+
+.guia-coach-canvas .guia-coach-close {
+  pointer-events: auto;
+}
+
+.guia-coach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.guia-coach-paso {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--rounded-pill);
+  background: var(--canvas);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+}
+
+.guia-coach-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--rounded-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.guia-coach-close:hover {
+  background: var(--canvas);
+  color: var(--ink);
+  border-color: var(--hairline-strong);
+}
+
+.guia-coach-close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.guia-coach-titulo {
+  margin: 0 0 3px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.guia-coach-texto {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--body);
+}
+
+.guia-coach-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--surface-card);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.guia-coach-arriba .guia-coach-arrow {
+  bottom: -6px;
+  border-right: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+.guia-coach-abajo .guia-coach-arrow {
+  top: -6px;
+  border-left: 1px solid var(--ink);
+  border-top: 1px solid var(--ink);
+}
+
+.guia-coach-canvas .guia-coach-arrow {
+  display: none;
+}
+
+/* Acciones del encabezado y botón discreto de ayuda (?) */
+.top-nav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-icon-help {
+  min-width: 44px;
+  width: 44px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.btn-icon-help[aria-pressed="true"],
+.btn-icon-help[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--canvas);
+  border-color: var(--ink);
+}

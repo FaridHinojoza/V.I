@@ -38,6 +38,7 @@
     var estaCanalAbierto = opciones.estaCanalAbierto;
 
     var sesionActiva = false;
+    var confirmacionPendiente = false;
     var activos = { tiempo: 15, nivel: 2 };
 
     function leerSeleccionActual() {
@@ -48,16 +49,18 @@
     }
 
     function actualizarEtiquetas(tiempo, nivel) {
+      var etqNivel = NIVEL_A_ETIQUETA[nivel] || "Media";
       if (labelTiempo) { labelTiempo.textContent = tiempo + " s"; }
-      if (labelTrayectoria) {
-        labelTrayectoria.textContent = NIVEL_A_ETIQUETA[nivel] || "Media";
-      }
+      if (labelTrayectoria) { labelTrayectoria.textContent = etqNivel; }
+      if (inputTiempo) { inputTiempo.setAttribute("aria-valuetext", tiempo + " segundos"); }
+      if (inputTrayectoria) { inputTrayectoria.setAttribute("aria-valuetext", etqNivel); }
     }
 
     function establecerFeedback(texto, modificador) {
       if (!nodoFeedback) { return; }
-      nodoFeedback.textContent = texto;
-      nodoFeedback.className = "umbrales-feedback" + (modificador ? (" " + modificador) : "");
+      nodoFeedback.textContent = texto || "";
+      nodoFeedback.className = "umbrales-feedback sr-only"
+        + (modificador ? (" " + modificador) : "");
     }
 
     function textoResumen(tiempo, nivel) {
@@ -70,21 +73,29 @@
     }
 
     function reflejarEstadoBotones() {
-      if (btnAplicar) {
-        btnAplicar.disabled = !sesionActiva;
+      if (!btnAplicar) { return; }
+      var habilitado = sesionActiva && hayCambiosPendientes();
+      btnAplicar.disabled = !habilitado;
+      btnAplicar.setAttribute("aria-disabled", habilitado ? "false" : "true");
+      if (window.VI && window.VI.setTooltip) {
+        var razon = !sesionActiva
+          ? "Inicie la cámara para aplicar cambios en los umbrales."
+          : "Modifique alguno de los umbrales para aplicar nuevos cambios.";
+        window.VI.setTooltip(btnAplicar, razon, true);
       }
     }
 
     function alMoverDeslizador() {
       var sel = leerSeleccionActual();
       actualizarEtiquetas(sel.tiempo, sel.nivel);
+      reflejarEstadoBotones();
       if (!sesionActiva) {
-        establecerFeedback("Preseleccionado: " + textoResumen(sel.tiempo, sel.nivel), "");
+        establecerFeedback("", "");
         return;
       }
       if (hayCambiosPendientes()) {
         establecerFeedback(
-          "Cambios pendientes (" + textoResumen(sel.tiempo, sel.nivel) + ") — pulse Aplicar Umbrales.",
+          "Cambios sin aplicar (" + textoResumen(sel.tiempo, sel.nivel) + "). Presione Aplicar Umbrales.",
           "umbrales-feedback-pendiente"
         );
       } else {
@@ -102,6 +113,7 @@
       if (inputTrayectoria) { inputTrayectoria.value = String(sel.nivel); }
       actualizarEtiquetas(sel.tiempo, sel.nivel);
       establecerFeedback("Aplicando umbrales en sesión...", "umbrales-feedback-pendiente");
+      confirmacionPendiente = true;
 
       enviarMensajeWS({
         tipo: "actualizar_umbrales",
@@ -122,7 +134,7 @@
 
     var inicial = leerSeleccionActual();
     actualizarEtiquetas(inicial.tiempo, inicial.nivel);
-    establecerFeedback("Umbrales activos: " + textoResumen(activos.tiempo, activos.nivel), "");
+    establecerFeedback("", "");
     reflejarEstadoBotones();
 
     // Interfaz pública usada por monitoreo.js ante conexión, confirmación o error del servidor
@@ -133,9 +145,9 @@
       },
       deshabilitarPorDesconexion: function () {
         sesionActiva = false;
+        confirmacionPendiente = false;
         reflejarEstadoBotones();
-        var sel = leerSeleccionActual();
-        establecerFeedback("En espera (" + textoResumen(sel.tiempo, sel.nivel) + ")", "");
+        establecerFeedback("", "");
       },
       sincronizarAlConectar: function (umbralesServidor) {
         sesionActiva = true;
@@ -148,13 +160,14 @@
             )
           };
         }
-        // Si el operador movió los deslizadores antes de iniciar la cámara, sincronizar en caliente
+        // Si se movieron los deslizadores antes de iniciar la cámara, sincronizar en caliente
         if (hayCambiosPendientes()) {
           aplicarUmbralesEnVivo();
           return;
         }
         actualizarEtiquetas(activos.tiempo, activos.nivel);
-        establecerFeedback("Umbrales activos: " + textoResumen(activos.tiempo, activos.nivel), "umbrales-feedback-ok");
+        reflejarEstadoBotones();
+        establecerFeedback("", "");
       },
       aplicarConfirmacionServidor: function (umbralesServidor) {
         if (!umbralesServidor) { return; }
@@ -167,9 +180,17 @@
         if (inputTiempo) { inputTiempo.value = String(activos.tiempo); }
         if (inputTrayectoria) { inputTrayectoria.value = String(activos.nivel); }
         actualizarEtiquetas(activos.tiempo, activos.nivel);
-        establecerFeedback("Aplicados en vivo: " + textoResumen(activos.tiempo, activos.nivel), "umbrales-feedback-ok");
+        reflejarEstadoBotones();
+        establecerFeedback("Los umbrales se han aplicado correctamente.", "umbrales-feedback-ok");
+        if (confirmacionPendiente) {
+          confirmacionPendiente = false;
+          if (window.VI && window.VI.showToast) {
+            window.VI.showToast("Los umbrales se han aplicado correctamente.", "success");
+          }
+        }
       },
       mostrarErrorServidor: function (mensaje, umbralesServidor) {
+        confirmacionPendiente = false;
         if (umbralesServidor) {
           activos = {
             tiempo: normalizarTiempo(umbralesServidor.tiempo_permanencia_seg),
@@ -178,7 +199,11 @@
             )
           };
         }
-        establecerFeedback(mensaje || "No se pudieron aplicar los umbrales.", "umbrales-feedback-error");
+        var msgError = mensaje || "No se pudieron aplicar los umbrales.";
+        establecerFeedback(msgError, "umbrales-feedback-error");
+        if (window.VI && window.VI.showToast) {
+          window.VI.showToast(msgError, "error");
+        }
       },
       obtenerUmbralesActivos: function () {
         return {
