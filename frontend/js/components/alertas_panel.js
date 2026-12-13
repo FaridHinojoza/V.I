@@ -22,8 +22,15 @@
 
   function formatearTrackId(trackId) {
     var num = Number(trackId);
-    if (!Number.isFinite(num) || num < 0) { return "Peatón ID #00"; }
-    return "Peatón ID #" + dosDigitos(Math.round(num));
+    if (!Number.isFinite(num) || num < 0) { return "Peatón ID 00"; }
+    return "Peatón ID " + dosDigitos(Math.round(num));
+  }
+
+  function formatearMotivo(motivo) {
+    if (window.VI && window.VI.etiquetaMotivoAlerta) {
+      return window.VI.etiquetaMotivoAlerta(motivo);
+    }
+    return motivo || "Alerta detectada";
   }
 
   function obtenerFechaHoraLocal(alerta) {
@@ -56,7 +63,7 @@
 
   function formatearEstanciaCorta(seg) {
     var num = Number(seg);
-    return "Estancia: " + (Number.isFinite(num) ? num.toFixed(1) : "0.0") + " s";
+    return "Duración en zona: " + (Number.isFinite(num) ? num.toFixed(1) : "0.0") + " s";
   }
 
   function formatearEstanciaLarga(seg) {
@@ -96,7 +103,7 @@
         modalImagen.src = alerta.captura_jpg || "";
       }
       if (nodoTrackId) { nodoTrackId.textContent = formatearTrackId(alerta.track_id); }
-      if (nodoMotivo) { nodoMotivo.textContent = alerta.motivo_alerta || "Merodeo confirmado"; }
+      if (nodoMotivo) { nodoMotivo.textContent = formatearMotivo(alerta.motivo_alerta); }
       if (nodoTiempo) { nodoTiempo.textContent = formatearEstanciaLarga(alerta.tiempo_estancia_seg); }
       if (nodoFecha) { nodoFecha.textContent = tiempoLocal.fecha; }
       if (nodoHora) { nodoHora.textContent = tiempoLocal.hora; }
@@ -163,9 +170,10 @@
       var top = document.createElement("div");
       top.className = "alerta-card-top";
 
+      var motivoVisible = formatearMotivo(alerta.motivo_alerta);
       var thumb = document.createElement("img");
       thumb.className = "alerta-thumb";
-      thumb.alt = "Captura de alerta de " + formatearTrackId(alerta.track_id) + " (" + (alerta.motivo_alerta || "Merodeo confirmado") + ")";
+      thumb.alt = "Captura de alerta de " + formatearTrackId(alerta.track_id) + ", " + motivoVisible;
       if (alerta.captura_jpg) { thumb.src = alerta.captura_jpg; }
 
       var meta = document.createElement("div");
@@ -178,7 +186,7 @@
 
       var motivo = document.createElement("div");
       motivo.className = "alerta-meta-motivo";
-      motivo.textContent = alerta.motivo_alerta || "Merodeo confirmado";
+      motivo.textContent = motivoVisible;
 
       var estancia = document.createElement("div");
       estancia.className = "alerta-meta-estancia";
@@ -206,6 +214,65 @@
       return card;
     }
 
+    var audioCtx = null;
+
+    function obtenerAudioCtx() {
+      var AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) { return null; }
+      if (!audioCtx) { audioCtx = new AudioCtor(); }
+      return audioCtx;
+    }
+
+    function desbloquearAudio() {
+      try {
+        var ctx = obtenerAudioCtx();
+        if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
+          ctx.resume().catch(function () { /* ignorado */ });
+        }
+      } catch (e) { /* ignorado */ }
+    }
+
+    document.addEventListener("pointerdown", desbloquearAudio, { passive: true });
+    document.addEventListener("keydown", desbloquearAudio, { passive: true });
+
+    function programarNotasCaptura(ctx) {
+      var ahora = ctx.currentTime + 0.01;
+      var notas = [
+        { freq: 880, inicio: 0.0, duracion: 0.11 },
+        { freq: 1318.5, inicio: 0.085, duracion: 0.16 }
+      ];
+
+      notas.forEach(function (n) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(n.freq, ahora + n.inicio);
+        gain.gain.setValueAtTime(0.0001, ahora + n.inicio);
+        gain.gain.exponentialRampToValueAtTime(0.22, ahora + n.inicio + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ahora + n.inicio + n.duracion);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ahora + n.inicio);
+        osc.stop(ahora + n.inicio + n.duracion + 0.02);
+      });
+    }
+
+    function reproducirSonidoCaptura() {
+      try {
+        var ctx = obtenerAudioCtx();
+        if (!ctx) { return; }
+        if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+          ctx.resume()
+            .then(function () { programarNotasCaptura(ctx); })
+            .catch(function () { /* bloqueado por política del navegador */ });
+          return;
+        }
+        programarNotasCaptura(ctx);
+      } catch (e) {
+        // Entorno sin audio o bloqueado por política del navegador
+      }
+    }
+
     function agregarAlerta(alerta) {
       if (!alerta || !contenedorLista) { return; }
       if (alerta.id) {
@@ -226,6 +293,8 @@
       while (contenedorLista.children.length > MAX_TARJETAS_SESION) {
         contenedorLista.removeChild(contenedorLista.lastChild);
       }
+
+      reproducirSonidoCaptura();
     }
 
     if (btnCerrar) { btnCerrar.addEventListener("click", cerrarVisor); }

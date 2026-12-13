@@ -101,6 +101,12 @@
     var alLimpiarDetecciones = opciones.alLimpiarDetecciones;
     var alCambiarEstadoFlujo = opciones.alCambiarEstadoFlujo;
 
+    function setEditarLabel(texto) {
+      if (!btnEditarCerco) { return; }
+      var span = btnEditarCerco.querySelector("span");
+      if (span) { span.textContent = texto; } else { btnEditarCerco.textContent = texto; }
+    }
+
     var ctx = canvasElement ? canvasElement.getContext("2d") : null;
     var modoCerco = "INACTIVO"; // "INACTIVO" | "DIBUJANDO" | "CERRADO" | "EDITANDO"
     var vertices = [];
@@ -301,7 +307,7 @@
         btnEditarCerco.disabled = false;
         btnEditarCerco.classList.remove("btn-active-tool");
         btnEditarCerco.setAttribute("aria-pressed", "false");
-        btnEditarCerco.textContent = "Editar Cerco";
+        setEditarLabel("Editar Cerco");
       }
       if (btnLimpiarCerco) { btnLimpiarCerco.disabled = false; }
 
@@ -339,7 +345,7 @@
       if (btnEditarCerco) {
         btnEditarCerco.disabled = true;
         btnEditarCerco.classList.remove("btn-active-tool");
-        btnEditarCerco.textContent = "Editar Cerco";
+        setEditarLabel("Editar Cerco");
       }
       if (btnLimpiarCerco) { btnLimpiarCerco.disabled = true; }
 
@@ -367,7 +373,7 @@
         btnDibujarCerco.classList.add("btn-active-tool");
         if (btnEditarCerco) {
           btnEditarCerco.classList.remove("btn-active-tool");
-          btnEditarCerco.textContent = "Editar Cerco";
+          setEditarLabel("Editar Cerco");
           btnEditarCerco.disabled = true;
         }
         if (btnCerrarCerco) { btnCerrarCerco.disabled = true; }
@@ -396,16 +402,16 @@
             modoCerco = "EDITANDO";
             btnEditarCerco.classList.add("btn-active-tool");
             btnEditarCerco.setAttribute("aria-pressed", "true");
-            btnEditarCerco.textContent = "Finalizar Edición";
+            setEditarLabel("Finalizar");
             canvasElement.className = "stage-canvas cursor-edit";
             if (cercoStatusHint) {
-              cercoStatusHint.textContent = "Arrastre cualquier vértice con el puntero para ajustar la zona y presione Finalizar Edición.";
+              cercoStatusHint.textContent = "Arrastre cualquier vértice con el puntero para ajustar la zona y presione Finalizar.";
             }
           } else if (modoCerco === "EDITANDO") {
             modoCerco = "CERRADO";
             btnEditarCerco.classList.remove("btn-active-tool");
             btnEditarCerco.setAttribute("aria-pressed", "false");
-            btnEditarCerco.textContent = "Editar Cerco";
+            setEditarLabel("Editar Cerco");
             canvasElement.className = "stage-canvas";
             if (cercoStatusHint) {
               cercoStatusHint.textContent = "Cerco reajustado y sincronizado.";

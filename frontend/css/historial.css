@@ -414,6 +414,13 @@
   border-color: var(--ink);
 }
 
+.hist-row-selected .hist-btn-ver:hover:not(:disabled),
+.hist-row-selected .hist-btn-ver:focus-visible {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
 .hist-preview-body {
   min-height: 420px;
   display: flex;

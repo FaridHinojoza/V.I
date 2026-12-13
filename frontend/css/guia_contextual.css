@@ -31,7 +31,8 @@
   pointer-events: none;
 }
 
-.guia-coach-canvas .guia-coach-close {
+.guia-coach-canvas .guia-coach-close,
+.guia-coach-canvas .guia-coach-btn {
   pointer-events: auto;
 }
 
@@ -99,6 +100,40 @@
   font-weight: 400;
   line-height: 1.45;
   color: var(--body);
+}
+
+.guia-coach-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.guia-coach-footer.hidden {
+  display: none;
+}
+
+.guia-coach-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--ink);
+  border-radius: var(--rounded-sm);
+  background: var(--ink);
+  color: var(--canvas);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.guia-coach-btn:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.guia-coach-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .guia-coach-arrow {

@@ -580,6 +580,7 @@ canvas:focus-visible {
 }
 
 .badge-cerco-info { background: var(--surface-strong); color: var(--ink); font-family: var(--font-mono); }
+.video-stage .badge-cerco-info { position: absolute; top: 10px; right: 10px; z-index: 5; pointer-events: none; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--hairline-strong); }
 .badge-pill { background: var(--surface-strong); color: var(--ink); text-transform: uppercase; }
 .badge-pill-live { background: #e6f4ea; color: var(--badge-success-fg); border: 1px solid rgba(20, 94, 68, 0.35); }
 .badge-pill-error { background: #fce8e6; color: var(--badge-error-fg); border: 1px solid rgba(159, 27, 61, 0.35); }
@@ -692,10 +693,20 @@ canvas:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   background: var(--surface-card);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--rounded-lg);
+}
+
+.control-bar .btn {
+  padding: 0 12px;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+#editar-cerco {
+  min-width: 126px;
 }
 
 .control-divider { width: 1px; height: 28px; background: var(--hairline); margin: 0 2px; }
@@ -949,6 +960,33 @@ canvas:focus-visible {
   .control-bar .cerco-status-hint { grid-column: 1 / -1; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .monitor-main { padding: 12px 14px 28px; }
+}
+
+.stage-idle,
+.stage-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stage-idle.hidden,
+.stage-loading.hidden {
+  display: none;
+}
+
+.vi-spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--hairline-strong);
+  border-top-color: var(--primary);
+  animation: vi-spin 0.8s linear infinite;
+}
+
+@keyframes vi-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

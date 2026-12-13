@@ -7,8 +7,8 @@
 
   // --- Mapeo y normalización de rangos válidos (5..60 s y sensibilidad Baja/Media/Alta) ---
   var NIVEL_A_TEXTO = { 1: "baja", 2: "media", 3: "alta" };
-  var NIVEL_A_ETIQUETA = { 1: "Baja", 2: "Media", 3: "Alta" };
-  var TEXTO_A_NIVEL = { baja: 1, media: 2, alta: 3 };
+  var NIVEL_A_ETIQUETA = { 1: "Bajo", 2: "Medio", 3: "Alto" };
+  var TEXTO_A_NIVEL = { baja: 1, bajo: 1, media: 2, medio: 2, alta: 3, alto: 3 };
 
   function normalizarTiempo(valor) {
     var num = Number(valor);
@@ -49,7 +49,7 @@
     }
 
     function actualizarEtiquetas(tiempo, nivel) {
-      var etqNivel = NIVEL_A_ETIQUETA[nivel] || "Media";
+      var etqNivel = NIVEL_A_ETIQUETA[nivel] || "Medio";
       if (labelTiempo) { labelTiempo.textContent = tiempo + " s"; }
       if (labelTrayectoria) { labelTrayectoria.textContent = etqNivel; }
       if (inputTiempo) { inputTiempo.setAttribute("aria-valuetext", tiempo + " segundos"); }
@@ -64,7 +64,7 @@
     }
 
     function textoResumen(tiempo, nivel) {
-      return tiempo + " s · " + (NIVEL_A_ETIQUETA[nivel] || "Media");
+      return tiempo + " s · " + (NIVEL_A_ETIQUETA[nivel] || "Medio");
     }
 
     function hayCambiosPendientes() {
@@ -79,8 +79,8 @@
       btnAplicar.setAttribute("aria-disabled", habilitado ? "false" : "true");
       if (window.VI && window.VI.setTooltip) {
         var razon = !sesionActiva
-          ? "Inicie la cámara para aplicar cambios en los umbrales."
-          : "Modifique alguno de los umbrales para aplicar nuevos cambios.";
+          ? "Inicie la cámara para aplicar cambios en la configuración de alertas."
+          : "Modifique alguno de los valores para aplicar nuevos cambios.";
         window.VI.setTooltip(btnAplicar, razon, true);
       }
     }
@@ -95,11 +95,11 @@
       }
       if (hayCambiosPendientes()) {
         establecerFeedback(
-          "Cambios sin aplicar (" + textoResumen(sel.tiempo, sel.nivel) + "). Presione Aplicar Umbrales.",
+          "Cambios sin aplicar: " + textoResumen(sel.tiempo, sel.nivel) + ". Presione Aplicar Cambios.",
           "umbrales-feedback-pendiente"
         );
       } else {
-        establecerFeedback("Umbrales activos: " + textoResumen(activos.tiempo, activos.nivel), "umbrales-feedback-ok");
+        establecerFeedback("Configuración activa: " + textoResumen(activos.tiempo, activos.nivel), "umbrales-feedback-ok");
       }
     }
 

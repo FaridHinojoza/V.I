@@ -57,14 +57,118 @@
 
   /* ---- Sesión: solo sessionStorage ---- */
 
+  var GUIA_SESSION_PREFIX = "vi_guia_finalizada_";
+
+  function clearGuideSessionFlags() {
+    try {
+      var keys = [];
+      for (var i = 0; i < window.sessionStorage.length; i++) {
+        var k = window.sessionStorage.key(i);
+        if (k && k.indexOf(GUIA_SESSION_PREFIX) === 0) {
+          keys.push(k);
+        }
+      }
+      for (var j = 0; j < keys.length; j++) {
+        window.sessionStorage.removeItem(keys[j]);
+      }
+    } catch (e) { /* ignorado */ }
+  }
+
   function getToken() {
     try { return window.sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
   }
   function setToken(token) {
+    clearGuideSessionFlags();
     try { window.sessionStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignorado */ }
   }
   function clearToken() {
+    clearGuideSessionFlags();
     try { window.sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignorado */ }
+  }
+
+  function decodeTokenUsername(token) {
+    if (!token || typeof token !== "string") { return ""; }
+    var parts = token.split(".");
+    if (parts.length < 2) { return ""; }
+    try {
+      var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4 !== 0) { b64 += "="; }
+      var raw = window.atob(b64);
+      var bytes = new Uint8Array(raw.length);
+      for (var i = 0; i < raw.length; i++) { bytes[i] = raw.charCodeAt(i); }
+      var jsonStr = new TextDecoder("utf-8").decode(bytes);
+      var payload = JSON.parse(jsonStr);
+      return (payload && typeof payload.sub === "string") ? payload.sub.trim() : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setHeaderUser(usuario) {
+    var clean = (typeof usuario === "string") ? usuario.trim() : "";
+    if (!clean) { return; }
+    var shortName = byId("header-user-name");
+    var fullName = byId("user-menu-full-name");
+    var trigger = byId("user-menu-trigger");
+    if (shortName) { shortName.textContent = clean; }
+    if (fullName) { fullName.textContent = clean; }
+    if (trigger) {
+      trigger.setAttribute("aria-label", "Cuenta activa: " + clean + ". Abrir menú de usuario");
+    }
+  }
+
+  function setupUserMenu() {
+    var container = byId("user-menu");
+    var trigger = byId("user-menu-trigger");
+    var dropdown = byId("user-menu-dropdown");
+    if (!container || !trigger || !dropdown) { return; }
+
+    var initialUser = decodeTokenUsername(getToken());
+    if (initialUser) { setHeaderUser(initialUser); }
+
+    function isOpen() {
+      return trigger.getAttribute("aria-expanded") === "true";
+    }
+
+    function closeMenu(restoreFocus) {
+      if (!isOpen()) { return; }
+      trigger.setAttribute("aria-expanded", "false");
+      dropdown.hidden = true;
+      if (restoreFocus && typeof trigger.focus === "function") { trigger.focus(); }
+    }
+
+    function openMenu() {
+      hideTooltip();
+      trigger.setAttribute("aria-expanded", "true");
+      dropdown.hidden = false;
+    }
+
+    trigger.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (isOpen()) { closeMenu(false); } else { openMenu(); }
+    });
+
+    trigger.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowDown" && !isOpen()) {
+        ev.preventDefault();
+        openMenu();
+        var logoutBtn = byId("logout-button");
+        if (logoutBtn) { logoutBtn.focus(); }
+      }
+    });
+
+    document.addEventListener("pointerdown", function (ev) {
+      if (isOpen() && !container.contains(ev.target)) {
+        closeMenu(false);
+      }
+    });
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && isOpen()) {
+        ev.preventDefault();
+        closeMenu(true);
+      }
+    });
   }
 
   /* ---- Red ---- */
@@ -186,7 +290,14 @@
     if (typeof document.elementsFromPoint !== "function") { return null; }
     var stack = document.elementsFromPoint(x, y);
     for (var i = 0; i < stack.length; i++) {
-      var found = resolveTooltipData(stack[i]);
+      var el = stack[i];
+      if (
+        el && el.classList &&
+        (el.classList.contains("guia-coach") || el.classList.contains("user-menu-dropdown"))
+      ) {
+        return null;
+      }
+      var found = resolveTooltipData(el);
       if (found) { return found; }
     }
     return null;
@@ -395,6 +506,15 @@
     }, durationMs || 3500);
   }
 
+  function etiquetaMotivoAlerta(motivo) {
+    var texto = (typeof motivo === "string") ? motivo.trim() : "";
+    if (!texto) { return "Alerta detectada"; }
+    var clave = texto.toLowerCase();
+    if (clave === "exceso de tiempo de permanencia") { return "Tiempo en zona excedido"; }
+    if (clave === "trayectoria recurrente") { return "Recorrido repetitivo"; }
+    return texto;
+  }
+
   window.VI = {
     TOKEN_KEY: TOKEN_KEY,
     validateUsuario: validateUsuario,
@@ -404,6 +524,8 @@
     getToken: getToken,
     setToken: setToken,
     clearToken: clearToken,
+    setHeaderUser: setHeaderUser,
+    etiquetaMotivoAlerta: etiquetaMotivoAlerta,
     postJson: postJson,
     byId: byId,
     showFieldError: showFieldError,
@@ -418,5 +540,6 @@
   document.addEventListener("DOMContentLoaded", function () {
     setupPasswordToggles();
     setupEditorialTooltips();
+    setupUserMenu();
   });
 })();

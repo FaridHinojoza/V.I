@@ -233,13 +233,18 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert ".json" in res_json.headers["content-disposition"]
     paquete = json.loads(res_json.text)
     assert paquete["usuario"] == "vi"
-    assert paquete["filtro_motivo"] == "Trayectoria recurrente"
+    assert paquete["filtro_motivo"] == "Recorrido repetitivo"
     assert paquete["resumen"]["total_alertas"] == 1
     assert paquete["resumen"]["total_evaluaciones"] == 1
-    assert paquete["alertas"][0]["track_id"] == 4
-    assert "captura_jpg" not in paquete["alertas"][0]
+    alerta_exp = paquete["alertas"][0]
+    assert alerta_exp["motivo_alerta"] == "Recorrido repetitivo"
+    assert "duracion_en_zona_segundos" in alerta_exp
+    for campo_oculto in ("id", "usuario_id", "track_id", "fecha_evento", "captura_jpg"):
+        assert campo_oculto not in alerta_exp
+    assert "id" not in paquete["evaluaciones"][0]
+    assert "usuario_id" not in paquete["evaluaciones"][0]
 
-    # 5. Exportación CSV completa para usuario 1 (2 alertas propias, sin alerta track 9 de u2)
+    # 5. Exportación CSV completa para usuario 1 (2 alertas propias, sin alerta de u2)
     res_csv = client.get(
         "/api/reportes/exportar?formato=csv",
         headers={"Authorization": f"Bearer {t1}"},
@@ -247,11 +252,15 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert res_csv.status_code == 200
     assert "text/csv" in res_csv.headers["content-type"]
     assert ".csv" in res_csv.headers["content-disposition"]
-    assert "Trayectoria recurrente" in res_csv.text
-    assert "Exceso de tiempo de permanencia" in res_csv.text
-    assert ",9," not in res_csv.text
+    assert "Recorrido repetitivo" in res_csv.text
+    assert "Tiempo en zona excedido" in res_csv.text
+    primera_linea_csv = res_csv.text.lstrip("\ufeff").splitlines()[0]
+    assert "track_id" not in primera_linea_csv
+    assert not primera_linea_csv.startswith("id,")
+    assert "Duración en zona (segundos)" in primera_linea_csv
+    assert "id09" not in res_csv.text
 
-    # 6. Aislamiento multiusuario: usuario 2 exporta solo su alerta (track 9) y 0 evaluaciones
+    # 6. Aislamiento multiusuario: usuario 2 exporta solo su alerta y omite evaluaciones al no tener
     res_u2 = client.get(
         "/api/reportes/exportar?formato=json",
         headers={"Authorization": f"Bearer {t2}"},
@@ -259,8 +268,9 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert res_u2.status_code == 200
     paq_u2 = json.loads(res_u2.text)
     assert paq_u2["resumen"]["total_alertas"] == 1
-    assert paq_u2["resumen"]["total_evaluaciones"] == 0
-    assert paq_u2["alertas"][0]["track_id"] == 9
+    assert "evaluaciones" not in paq_u2
+    assert "total_evaluaciones" not in paq_u2["resumen"]
+    assert paq_u2["alertas"][0]["motivo_alerta"] == "Tiempo en zona excedido"
 
 
 def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:

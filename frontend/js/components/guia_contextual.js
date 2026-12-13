@@ -16,7 +16,8 @@
 
   function crearGuiaContextual(nombreVista, opciones) {
     var opts = opciones || {};
-    var claveSession = "vi_guia_finalizada_" + (nombreVista || "general");
+    var claveBase = "vi_guia_finalizada_" + (nombreVista || "general");
+    var claveSession = claveBase;
     var btnToggle = opts.btnToggle || null;
     var onPersistirCompletada = typeof opts.onPersistirCompletada === "function"
       ? opts.onPersistirCompletada
@@ -25,6 +26,8 @@
     var habilitada = false;
     var necesitaPersistir = false;
     var persistidaEnServidor = false;
+    var mostrandoAvisoReabrir = false;
+    var timerAvisoReabrir = null;
     var pasoActual = null;
     var ultimoConfig = null;
     var rafId = null;
@@ -56,6 +59,14 @@
     var textoEl = document.createElement("p");
     textoEl.className = "guia-coach-texto";
 
+    var footerEl = document.createElement("div");
+    footerEl.className = "guia-coach-footer hidden";
+
+    var btnAccion = document.createElement("button");
+    btnAccion.type = "button";
+    btnAccion.className = "guia-coach-btn";
+    footerEl.appendChild(btnAccion);
+
     var flechaEl = document.createElement("span");
     flechaEl.className = "guia-coach-arrow";
     flechaEl.setAttribute("aria-hidden", "true");
@@ -63,6 +74,7 @@
     nodo.appendChild(head);
     nodo.appendChild(tituloEl);
     nodo.appendChild(textoEl);
+    nodo.appendChild(footerEl);
     nodo.appendChild(flechaEl);
     document.body.appendChild(nodo);
 
@@ -85,21 +97,60 @@
       if (onPersistirCompletada) { onPersistirCompletada(); }
     }
 
+    function limpiarTimerAviso() {
+      if (timerAvisoReabrir) {
+        window.clearTimeout(timerAvisoReabrir);
+        timerAvisoReabrir = null;
+      }
+    }
+
     function ocultarVisual() {
+      limpiarTimerAviso();
+      mostrandoAvisoReabrir = false;
       pasoActual = null;
       nodo.className = "guia-coach";
       nodo.setAttribute("aria-hidden", "true");
       sincronizarBotonToggle();
     }
 
-    function cerrarYRegistrar() {
+    function mostrarAvisoReabrir() {
+      if (!btnToggle) { return; }
+      limpiarTimerAviso();
+      mostrandoAvisoReabrir = true;
+      var rectBtn = btnToggle.getBoundingClientRect();
+      if (rectBtn.top < 0 || rectBtn.bottom > window.innerHeight) {
+        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+      }
+      renderizarPaso({
+        objetivo: btnToggle,
+        etiquetaPaso: "Tutorial finalizado",
+        titulo: "Guía disponible siempre",
+        texto: "Presione este botón de ayuda cuando desee volver a ejecutar el tutorial.",
+        accionTexto: "Entendido",
+        onAccion: ocultarVisual
+      });
+      timerAvisoReabrir = window.setTimeout(function () {
+        if (mostrandoAvisoReabrir) { ocultarVisual(); }
+      }, 12000);
+    }
+
+    function cerrarYRegistrar(mostrarAviso) {
+      if (mostrandoAvisoReabrir) {
+        ocultarVisual();
+        return;
+      }
+      var eraPrimeraVez = necesitaPersistir;
+      var estabaActiva = habilitada;
       habilitada = false;
       ocultarVisual();
       notificarCompletadaAlServidor();
+      if (eraPrimeraVez || (mostrarAviso === true && estabaActiva)) {
+        mostrarAvisoReabrir();
+      }
     }
 
     function posicionar() {
-      if (!habilitada || !pasoActual || !pasoActual.objetivo) { return; }
+      if ((!habilitada && !mostrandoAvisoReabrir) || !pasoActual || !pasoActual.objetivo) { return; }
       var rect = pasoActual.objetivo.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) {
         nodo.classList.remove("guia-coach-visible");
@@ -126,6 +177,7 @@
 
       var colocarArriba = (rect.top - tipRect.height - 14) >= margen;
       var top = colocarArriba ? (rect.top - tipRect.height - 12) : (rect.bottom + 12);
+      if (top < margen) { top = margen; }
       if (top + tipRect.height > window.innerHeight - margen) {
         top = Math.max(margen, window.innerHeight - tipRect.height - margen);
       }
@@ -139,7 +191,7 @@
     }
 
     function programarReposicion() {
-      if (!habilitada || !pasoActual || rafId) { return; }
+      if ((!habilitada && !mostrandoAvisoReabrir) || !pasoActual || rafId) { return; }
       rafId = window.requestAnimationFrame(function () {
         rafId = null;
         posicionar();
@@ -155,6 +207,12 @@
       badgePaso.textContent = config.etiquetaPaso || "Guía";
       tituloEl.textContent = config.titulo || "";
       textoEl.textContent = config.texto || "";
+      if (config.accionTexto && typeof config.onAccion === "function") {
+        btnAccion.textContent = config.accionTexto;
+        footerEl.classList.remove("hidden");
+      } else {
+        footerEl.classList.add("hidden");
+      }
       nodo.setAttribute("aria-hidden", "false");
       nodo.className = "guia-coach guia-coach-visible"
         + (config.posicion === "dentro-arriba" ? " guia-coach-canvas" : " guia-coach-arriba");
@@ -166,14 +224,17 @@
     function mostrar(config) {
       ultimoConfig = config || null;
       if (!habilitada) {
-        ocultarVisual();
+        if (!mostrandoAvisoReabrir) { ocultarVisual(); }
         return;
       }
       renderizarPaso(config);
     }
 
-    function habilitarAutomatica() {
+    function habilitarAutomatica(usuario) {
+      claveSession = usuario ? (claveBase + "_" + String(usuario)) : claveBase;
       if (leerSessionFlag(claveSession)) { return; }
+      limpiarTimerAviso();
+      mostrandoAvisoReabrir = false;
       habilitada = true;
       necesitaPersistir = true;
       if (ultimoConfig) { renderizarPaso(ultimoConfig); }
@@ -181,6 +242,9 @@
     }
 
     function alternarManual(configRespaldo) {
+      if (mostrandoAvisoReabrir) {
+        ocultarVisual();
+      }
       if (habilitada && pasoActual) {
         cerrarYRegistrar();
         return;
@@ -194,14 +258,19 @@
       }
     }
 
-    btnCerrar.addEventListener("click", cerrarYRegistrar);
+    btnCerrar.addEventListener("click", function () { cerrarYRegistrar(false); });
+    btnAccion.addEventListener("click", function () {
+      if (pasoActual && typeof pasoActual.onAccion === "function") {
+        pasoActual.onAccion();
+      }
+    });
     window.addEventListener("resize", programarReposicion);
     window.addEventListener("scroll", programarReposicion, true);
 
     return {
       mostrar: mostrar,
       ocultar: ocultarVisual,
-      completar: cerrarYRegistrar,
+      completar: function () { cerrarYRegistrar(true); },
       habilitarAutomatica: habilitarAutomatica,
       alternarManual: alternarManual,
       estaActiva: function () { return habilitada; }
