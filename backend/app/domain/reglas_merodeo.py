@@ -5,8 +5,9 @@ Implementa la lógica de dominio central de la Épica EP-03:
   mediante Point-in-Polygon (Ray-Casting).
 - Acumula con precisión los segundos de permanencia (`tiempo_estancia_seg`) por `track_id`
   con tolerancia acotada ante oclusiones breves para evitar reinicios espurios del temporizador.
-- Integra `AnalizadorTrayectoriaRecurrente` (filtrado espacial + índice de rectitud + revisitas
-  en grilla, sin conteo de giros bruscos según Requisitos_Sistema_VI Tabla 2).
+- Integra `AnalizadorTrayectoriaRecurrente` basado en el criterio de Zhang et al. (2023)
+  (deadband anti-jitter + distancia acumulada DH/DW escalada al bounding box del cerco +
+  cambios angulares >90°/+1 y >160°/+2 con regla combinada Distancia AND Ángulo).
 - Deriva el estado semántico del cerco (Verde -> Amarillo -> Rojo) y contabiliza alertas
   confirmadas sin duplicaciones por peatón mientras persiste el episodio de merodeo.
 """
@@ -24,6 +25,7 @@ from backend.app.domain.ports import DeteccionPeaton
 from backend.app.domain.trayectoria_recurrente import (
     AnalizadorTrayectoriaRecurrente,
     NivelSensibilidadTrayectoria,
+    PERFILES_SENSIBILIDAD_TRAYECTORIA,
     ResultadoTrayectoria,
 )
 
@@ -41,8 +43,8 @@ class UmbralesMerodeo:
     """Umbrales activos de la sesión para la evaluación de merodeo peatonal (US-06 / RF-09).
 
     Attributes:
-        tiempo_permanencia_seg: Segundos límite dentro del cerco antes de confirmar alerta [5..60].
-        sensibilidad_trayectoria: Nivel de sensibilidad para detectar recorridos recurrentes.
+        tiempo_permanencia_seg: Segundos límite dentro del cerco antes de confirmar alerta [5..300].
+        sensibilidad_trayectoria: Nivel de sensibilidad (Baja/Media/Alta) mapeado a presets de Zhang.
         tolerancia_ausencia_seg: Ventana de gracia (s) ante oclusión breve antes de purgar pista.
         max_dt_cuadro_seg: Tope defensivo de incremento temporal entre dos cuadros consecutivos.
     """
@@ -55,7 +57,7 @@ class UmbralesMerodeo:
     max_dt_cuadro_seg: float = 10.0
 
     TIEMPO_MIN_SEG: float = 5.0
-    TIEMPO_MAX_SEG: float = 60.0
+    TIEMPO_MAX_SEG: float = 300.0
 
     def __post_init__(self) -> None:
         if isinstance(self.tiempo_permanencia_seg, bool):
@@ -79,11 +81,14 @@ class UmbralesMerodeo:
             raise ValueError("El tope temporal por fotograma debe ser mayor que cero.")
 
     def to_dict(self) -> dict[str, Any]:
-        """Serializa los umbrales vigentes para reportes de estado en WebSocket."""
+        """Serializa los umbrales vigentes (incluyendo parámetros Zhang) para WebSocket."""
+        perfil = PERFILES_SENSIBILIDAD_TRAYECTORIA[self.sensibilidad_trayectoria]
         return {
             "tiempo_permanencia_seg": self.tiempo_permanencia_seg,
             "sensibilidad_trayectoria": self.sensibilidad_trayectoria.value,
             "nivel_trayectoria": self.sensibilidad_trayectoria.nivel_entero,
+            "factor_distancia": perfil.factor_distancia,
+            "umbral_cambios_angulares": perfil.umbral_cambios_angulares,
             "tolerancia_ausencia_seg": round(float(self.tolerancia_ausencia_seg), 2),
         }
 
@@ -96,10 +101,13 @@ class EstadoPeatonMerodeo:
     track_id: int
     dentro_cerco: bool
     tiempo_estancia_seg: float
-    recorrido_acumulado: float
-    desplazamiento_neto: float
-    indice_rectitud: float
-    revisitas_zona: int
+    distancia_acumulada_w: float
+    distancia_acumulada_h: float
+    umbral_distancia_w: float
+    umbral_distancia_h: float
+    puntaje_angular: int
+    supera_distancia: bool
+    supera_angulo: bool
     trayectoria_recurrente: bool
     merodeo_por_tiempo: bool
     merodeo_confirmado: bool
@@ -112,10 +120,13 @@ class EstadoPeatonMerodeo:
             "track_id": int(self.track_id),
             "dentro_cerco": bool(self.dentro_cerco),
             "tiempo_estancia_seg": round(float(self.tiempo_estancia_seg), 2),
-            "recorrido_acumulado": round(float(self.recorrido_acumulado), 4),
-            "desplazamiento_neto": round(float(self.desplazamiento_neto), 4),
-            "indice_rectitud": round(float(self.indice_rectitud), 4),
-            "revisitas_zona": int(self.revisitas_zona),
+            "distancia_acumulada_w": round(float(self.distancia_acumulada_w), 4),
+            "distancia_acumulada_h": round(float(self.distancia_acumulada_h), 4),
+            "umbral_distancia_w": round(float(self.umbral_distancia_w), 4),
+            "umbral_distancia_h": round(float(self.umbral_distancia_h), 4),
+            "puntaje_angular": int(self.puntaje_angular),
+            "supera_distancia": bool(self.supera_distancia),
+            "supera_angulo": bool(self.supera_angulo),
             "trayectoria_recurrente": bool(self.trayectoria_recurrente),
             "merodeo_por_tiempo": bool(self.merodeo_por_tiempo),
             "merodeo_confirmado": bool(self.merodeo_confirmado),
@@ -284,8 +295,10 @@ class EvaluadorMerodeo:
         self,
         det: DeteccionPeaton,
         ahora: float,
+        ancho_ref: float,
+        alto_ref: float,
     ) -> Tuple[EstadoPeatonMerodeo, bool]:
-        """Actualiza tiempo de estancia y trayectoria recurrente para un peatón en el cerco."""
+        """Actualiza tiempo de estancia y trayectoria de Zhang para un peatón en el cerco."""
         assert det.track_id is not None
         tid = int(det.track_id)
         reg = self._registros.get(tid)
@@ -299,7 +312,12 @@ class EvaluadorMerodeo:
             reg.tiempo_estancia_seg += min(dt, float(self._umbrales.max_dt_cuadro_seg))
             reg.ultimo_ts_dentro = ahora
 
-        resultado_ruta = self._analizador.registrar_y_evaluar(tid, det.punto_pies)
+        resultado_ruta = self._analizador.registrar_y_evaluar(
+            tid,
+            det.punto_pies,
+            ancho_ref=ancho_ref,
+            alto_ref=alto_ref,
+        )
         reg.ultimo_resultado_ruta = resultado_ruta
 
         por_tiempo = reg.tiempo_estancia_seg >= self._umbrales.tiempo_permanencia_seg
@@ -335,10 +353,13 @@ class EvaluadorMerodeo:
             track_id=tid,
             dentro_cerco=True,
             tiempo_estancia_seg=round(reg.tiempo_estancia_seg, 2),
-            recorrido_acumulado=round(resultado_ruta.recorrido_acumulado, 4),
-            desplazamiento_neto=round(resultado_ruta.desplazamiento_neto, 4),
-            indice_rectitud=round(resultado_ruta.indice_rectitud, 4),
-            revisitas_zona=resultado_ruta.revisitas_zona,
+            distancia_acumulada_w=round(resultado_ruta.distancia_acumulada_w, 4),
+            distancia_acumulada_h=round(resultado_ruta.distancia_acumulada_h, 4),
+            umbral_distancia_w=round(resultado_ruta.umbral_distancia_w, 4),
+            umbral_distancia_h=round(resultado_ruta.umbral_distancia_h, 4),
+            puntaje_angular=resultado_ruta.puntaje_angular,
+            supera_distancia=resultado_ruta.supera_distancia,
+            supera_angulo=resultado_ruta.supera_angulo,
             trayectoria_recurrente=por_trayectoria,
             merodeo_por_tiempo=por_tiempo,
             merodeo_confirmado=confirmado,
@@ -375,6 +396,10 @@ class EvaluadorMerodeo:
             )
 
         ahora = float(timestamp) if timestamp is not None else time.monotonic()
+        bbox = cerco.obtener_bounding_box()
+        ancho_ref = (bbox[2] - bbox[0]) if bbox is not None else 1.0
+        alto_ref = (bbox[3] - bbox[1]) if bbox is not None else 1.0
+
         estados: List[EstadoPeatonMerodeo] = []
         nuevas_alertas: List[EstadoPeatonMerodeo] = []
         ids_en_cerco: set[int] = set()
@@ -389,7 +414,12 @@ class EvaluadorMerodeo:
                 continue
             ids_en_cerco.add(tid)
 
-            estado_peaton, es_nueva = self._evaluar_registro_peaton(det, ahora)
+            estado_peaton, es_nueva = self._evaluar_registro_peaton(
+                det,
+                ahora,
+                ancho_ref=ancho_ref,
+                alto_ref=alto_ref,
+            )
             estados.append(estado_peaton)
             if es_nueva:
                 nuevas_alertas.append(estado_peaton)

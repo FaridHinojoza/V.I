@@ -68,6 +68,9 @@
       if (typeof det.tiempo_estancia_seg === "number") {
         etiqueta += " · " + det.tiempo_estancia_seg.toFixed(1) + "s";
       }
+      if (typeof det.puntaje_angular === "number" && det.puntaje_angular > 0) {
+        etiqueta += " · ∠" + det.puntaje_angular;
+      }
       if (esMerodeo) {
         etiqueta += esRecurrente ? " · REC/ALERTA" : " · MERODEO";
       } else if (esRecurrente) {

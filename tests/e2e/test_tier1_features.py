@@ -586,7 +586,7 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
         "Tiempo de permanencia",
         "15 s",
         "5 s",
-        "60 s",
+        "300 s",
         "Trayectoria recurrente",
         "Baja",
         "Media",
@@ -606,7 +606,7 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
     ranges = [i for i in insp.inputs if i.get("type", "").lower() == "range"]
     assert len(ranges) >= 2, f"Expected 2 range sliders on /monitoreo, got {ranges}"
     assert any(
-        r.get("min") == "5" and r.get("max") == "60" and r.get("value") == "15"
+        r.get("min") == "5" and r.get("max") == "300" and r.get("value") == "15"
         for r in ranges
     )
 

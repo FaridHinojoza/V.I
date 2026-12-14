@@ -1,11 +1,11 @@
 /* Controlador modular del panel Ajuste de Umbrales en vivo (US-07 / RF-10 / CP-05).
- * Permite modificar tiempo de permanencia (5..60 s) y sensibilidad de trayectoria recurrente
- * (Baja / Media / Alta) y aplicarlos en caliente por WebSocket sin reiniciar la cámara.
+ * Permite modificar tiempo de permanencia (5..300 s, default 15 s) y sensibilidad de trayectoria
+ * recurrente (Baja / Media / Alta, mapeada a presets de Zhang et al., 2023) en caliente sin reiniciar cámara.
  */
 (function () {
   "use strict";
 
-  // --- Mapeo y normalización de rangos válidos (5..60 s y sensibilidad Baja/Media/Alta) ---
+  // --- Mapeo y normalización de rangos válidos (5..300 s y presets Zhang Baja/Media/Alta) ---
   var NIVEL_A_TEXTO = { 1: "baja", 2: "media", 3: "alta" };
   var NIVEL_A_ETIQUETA = { 1: "Baja", 2: "Media", 3: "Alta" };
   var TEXTO_A_NIVEL = { baja: 1, media: 2, alta: 3 };
@@ -13,7 +13,7 @@
   function normalizarTiempo(valor) {
     var num = Number(valor);
     if (!Number.isFinite(num)) { return 15; }
-    return Math.max(5, Math.min(60, Math.round(num)));
+    return Math.max(5, Math.min(300, Math.round(num)));
   }
 
   function normalizarNivel(valor) {
