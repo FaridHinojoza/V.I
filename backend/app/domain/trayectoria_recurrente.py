@@ -1,33 +1,49 @@
-"""Analizador de trayectorias recurrentes por track_id (US-06 / RF-09 / CP-05).
+"""Analizador de trayectorias recurrentes por track_id según Zhang et al. (2023) (US-06 / RF-09).
 
-Implementa la detección de trayectorias recurrentes dentro del cerco virtual conforme
-a Requisitos_Sistema_VI V 1.2 (Tabla 1 y Tabla 2):
-- Definición oficial: desplazamiento continuo de una persona que camina repetidamente
-  dentro de una misma zona sin avanzar hacia una salida.
-- Restricción de alcance (Tabla 2): se prohíbe expresamente el conteo de giros bruscos;
-  en su lugar se combinan tres etapas geométricas robustas sobre CPU y RAM:
-  1. Filtrado espacial (deadband) para eliminar micro-oscilaciones (jitter) de cajas YOLO
-     en peatones estáticos.
-  2. Índice de rectitud (Straightness Index = desplazamiento_neto / recorrido_acumulado):
-     distingue tránsito lineal normal (~1.0) de deambulación en bucle o ida y vuelta (<< 1.0).
-  3. Conteo de revisitas espaciales sobre una grilla discreta normalizada: cuantifica cuántas
-     veces el peatón abandona una celda espacial y regresa a una celda visitada previamente.
+Implementa el criterio discriminante de trayectoria del Algoritmo 2 y Sección 3.5 de
+Zhang et al. (2023) ("Research and Application of Loitering Detection Based on Deep Learning",
+IEEE DSA, pp. 339-346), adaptado sobre CPU y RAM al interior del cerco virtual dinámico:
+
+1. Filtrado espacial (deadband) de paso mínimo (`dist_min_paso`):
+   Elimina micro-oscilaciones (jitter) de cajas YOLO en peatones inmóviles para evitar que el
+   ruido subpíxel infle artificialmente la distancia acumulada o el conteo angular.
+2. Distancia acumulada por ejes (Ec. 8 y 9 de Zhang et al.):
+   Acumula el desplazamiento absoluto horizontal (`D_W`) y vertical (`D_H`) y los compara
+   contra umbrales proporcionales a las dimensiones del bounding box del cerco virtual activo
+   (`D_th_W = factor_distancia * ancho_cerco`, `D_th_H = factor_distancia * alto_cerco`).
+3. Puntuación ponderada de cambios angulares (Ec. 10 y Algoritmo 2 de Zhang et al.):
+   Compara mediante producto escalar el vector de dirección actual (`curr_direction`) frente a
+   la dirección inicial (`first_direction`):
+   - Giro > 160° (`cos(theta) < cos(160°)`): suma +2 a `puntaje_angular` (`N_angle`).
+   - Giro > 90°  (`cos(theta) < cos(90°)`):  suma +1 a `puntaje_angular` (`N_angle`).
+4. Regla combinada anti-falsos positivos (Zhang et al., pág. 345):
+   Una trayectoria se declara recurrente únicamente cuando supera SIMULTÁNEAMENTE el umbral
+   de distancia acumulada (`D_W > D_th_W` o `D_H > D_th_H`) Y el umbral de cambios angulares
+   (`N_angle > umbral_cambios_angulares`).
 """
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 from enum import Enum
 import math
-from typing import Any, Deque, Dict, Mapping, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Dict, Mapping, Optional, Sequence, Tuple, Union
+
+# Constantes trigonométricas de Zhang et al. (2023) con tolerancia flotante defensiva.
+# Por qué se resta 1e-9: en IEEE-754 `math.cos(math.radians(90.0))` es ~6.12e-17 (> 0),
+# por lo que un giro ortogonal exacto de 90° (cos = 0.0) daría falso positivo en `< cos(90°)`.
+_TOLERANCIA_COS = 1e-9
+_COS_90 = -_TOLERANCIA_COS
+_COS_160 = math.cos(math.radians(160.0)) - _TOLERANCIA_COS
+_DIM_REF_MIN = 0.05
 
 
-# --- Niveles de sensibilidad y perfiles geométricos precalibrados (Baja / Media / Alta) ---
+# --- Niveles de sensibilidad y perfiles de Zhang et al. (2023) (Baja / Media / Alta) ---
 class NivelSensibilidadTrayectoria(str, Enum):
     """Niveles de sensibilidad configurables para trayectoria recurrente (US-06 / RF-09).
 
-    Corresponde directamente al deslizador de la interfaz web (`1 = Baja`, `2 = Media`, `3 = Alta`).
+    Corresponde directamente al deslizador de la interfaz web (`1 = Baja`, `2 = Media`, `3 = Alta`)
+    mapeado a presets calibrados del criterio de Zhang et al. (2023).
     """
 
     BAJA = "baja"
@@ -83,205 +99,202 @@ class NivelSensibilidadTrayectoria(str, Enum):
 
 @dataclass(frozen=True)
 class ParametrosTrayectoriaRecurrente:
-    """Hiperparámetros geométricos en coordenadas normalizadas [0.0, 1.0].
+    """Hiperparámetros del criterio de Zhang et al. (2023) en coordenadas normalizadas.
 
     Attributes:
-        dist_min_paso: Distancia euclidiana mínima para aceptar un nuevo punto (supresión de jitter).
-        recorrido_minimo: Longitud mínima acumulada (L) requerida para evaluar recurrencia.
-        indice_rectitud_max: Umbral superior del índice de rectitud (D / L) considerado recurrente.
-        revisitas_minimas: Cantidad mínima de retornos no consecutivos a celdas ya visitadas.
-        tamano_celda_grilla: Lado de cada celda de cuantización espacial en [0.0, 1.0].
-        puntos_minimos: Mínimo de muestras filtradas requeridas antes de emitir recurrencia.
-        max_puntos_ventana: Capacidad máxima de la cola circular por pista para acotar RAM.
+        factor_distancia: Multiplicador sobre el ancho y alto del cerco virtual (`1.5..3.0` en Zhang).
+        umbral_cambios_angulares: Umbral `N_threshold_angle` de cambios de dirección (`4` en Zhang).
+        dist_min_paso: Distancia euclidiana mínima normalizada para aceptar un paso (anti-jitter).
     """
 
+    factor_distancia: float = 1.5
+    umbral_cambios_angulares: int = 4
     dist_min_paso: float = 0.008
-    recorrido_minimo: float = 0.32
-    indice_rectitud_max: float = 0.42
-    revisitas_minimas: int = 3
-    tamano_celda_grilla: float = 0.06
-    puntos_minimos: int = 4
-    max_puntos_ventana: int = 180
 
 
-# Por qué se parametrizan tres perfiles fijos:
-# Permite calibrar el compromiso entre detección temprana de deambulación (ALTA) y
-# rechazo estricto de falsas alarmas en pasillos concurridos (BAJA) sin exponer
-# ecuaciones internas al operador ni emplear conteos ruidosos de giros bruscos.
+# Por qué se mapean tres presets sobre el deslizador Baja / Media / Alta (Figura 12):
+# Conserva la simplicidad operativa de 2 deslizadores en el frontend mientras aplica los
+# parámetros exactos de Zhang et al. (2023) en MEDIA (1.5x, N_angle > 4), un perfil más
+# estricto en BAJA (2.5x, N_angle > 8) y detección temprana en ALTA (1.0x, N_angle > 2).
 PERFILES_SENSIBILIDAD_TRAYECTORIA: Mapping[
     NivelSensibilidadTrayectoria, ParametrosTrayectoriaRecurrente
 ] = {
     NivelSensibilidadTrayectoria.ALTA: ParametrosTrayectoriaRecurrente(
+        factor_distancia=1.0,
+        umbral_cambios_angulares=2,
         dist_min_paso=0.008,
-        recorrido_minimo=0.22,
-        indice_rectitud_max=0.50,
-        revisitas_minimas=2,
-        tamano_celda_grilla=0.06,
-        puntos_minimos=4,
     ),
     NivelSensibilidadTrayectoria.MEDIA: ParametrosTrayectoriaRecurrente(
+        factor_distancia=1.5,
+        umbral_cambios_angulares=4,
         dist_min_paso=0.008,
-        recorrido_minimo=0.32,
-        indice_rectitud_max=0.42,
-        revisitas_minimas=3,
-        tamano_celda_grilla=0.06,
-        puntos_minimos=4,
     ),
     NivelSensibilidadTrayectoria.BAJA: ParametrosTrayectoriaRecurrente(
+        factor_distancia=2.5,
+        umbral_cambios_angulares=8,
         dist_min_paso=0.010,
-        recorrido_minimo=0.45,
-        indice_rectitud_max=0.32,
-        revisitas_minimas=4,
-        tamano_celda_grilla=0.06,
-        puntos_minimos=5,
     ),
 }
 
 
-# --- Resultado inmutable del análisis geométrico de una trayectoria ---
+# --- Resultado inmutable del análisis de trayectoria según Zhang et al. (2023) ---
 @dataclass(frozen=True)
 class ResultadoTrayectoria:
-    """Resumen geométrico inmutable del recorrido de un peatón dentro del cerco.
+    """Resumen inmutable de distancia acumulada y cambios angulares de un peatón en el cerco.
 
     Attributes:
-        puntos_filtrados: Total de muestras espacialmente significativas retenidas.
-        recorrido_acumulado: Distancia euclidiana total caminada (L) en escala normalizada.
-        desplazamiento_neto: Distancia en línea recta entre inicio y posición actual (D).
-        indice_rectitud: Cociente D / L en [0.0, 1.0] (1.0 = recta perfecta; ~0.0 = retorno).
-        revisitas_zona: Número de retornos no consecutivos a celdas de grilla ya visitadas.
-        es_recurrente: True si el patrón cumple los criterios de trayectoria recurrente activos.
+        puntos_filtrados: Total de muestras espacialmente significativas retenidas tras deadband.
+        distancia_acumulada_w: Desplazamiento horizontal acumulado (`D_W`) en escala normalizada.
+        distancia_acumulada_h: Desplazamiento vertical acumulado (`D_H`) en escala normalizada.
+        umbral_distancia_w: Umbral activo `D_threshold_W = factor_distancia * ancho_ref`.
+        umbral_distancia_h: Umbral activo `D_threshold_H = factor_distancia * alto_ref`.
+        puntaje_angular: Puntuación acumulada `N_angle` (>90°: +1, >160°: +2).
+        supera_distancia: True si `D_W > umbral_distancia_w` o `D_H > umbral_distancia_h`.
+        supera_angulo: True si `puntaje_angular > umbral_cambios_angulares`.
+        es_recurrente: True si cumple simultáneamente `supera_distancia` y `supera_angulo`.
     """
 
     puntos_filtrados: int = 0
-    recorrido_acumulado: float = 0.0
-    desplazamiento_neto: float = 0.0
-    indice_rectitud: float = 1.0
-    revisitas_zona: int = 0
+    distancia_acumulada_w: float = 0.0
+    distancia_acumulada_h: float = 0.0
+    umbral_distancia_w: float = 0.0
+    umbral_distancia_h: float = 0.0
+    puntaje_angular: int = 0
+    supera_distancia: bool = False
+    supera_angulo: bool = False
     es_recurrente: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        """Serializa las métricas de trayectoria al contrato JSON de telemetría."""
+        """Serializa las métricas de trayectoria de Zhang al contrato JSON de telemetría."""
         return {
             "puntos_filtrados": int(self.puntos_filtrados),
-            "recorrido_acumulado": round(float(self.recorrido_acumulado), 4),
-            "desplazamiento_neto": round(float(self.desplazamiento_neto), 4),
-            "indice_rectitud": round(float(self.indice_rectitud), 4),
-            "revisitas_zona": int(self.revisitas_zona),
+            "distancia_acumulada_w": round(float(self.distancia_acumulada_w), 4),
+            "distancia_acumulada_h": round(float(self.distancia_acumulada_h), 4),
+            "umbral_distancia_w": round(float(self.umbral_distancia_w), 4),
+            "umbral_distancia_h": round(float(self.umbral_distancia_h), 4),
+            "puntaje_angular": int(self.puntaje_angular),
+            "supera_distancia": bool(self.supera_distancia),
+            "supera_angulo": bool(self.supera_angulo),
             "es_recurrente": bool(self.es_recurrente),
         }
 
 
-# --- Funciones geométricas puras: distancia, grilla de revisitas e índice de rectitud ---
-def _distancia_euclidiana(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
-    """Calcula la distancia euclidiana 2D entre dos puntos normalizados."""
-    return math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+# --- Estado interno en RAM por track_id y funciones geométricas puras de Zhang ---
+class _EstadoPistaZhang:
+    """Acumuladores en memoria RAM para una pista activa bajo el Algoritmo 2 de Zhang."""
+
+    def __init__(self, punto_inicial: Tuple[float, float]) -> None:
+        self.ultimo_punto: Tuple[float, float] = punto_inicial
+        self.first_direction: Optional[Tuple[float, float]] = None
+        self.distancia_w: float = 0.0
+        self.distancia_h: float = 0.0
+        self.puntaje_angular: int = 0
+        self.puntos_filtrados: int = 1
 
 
-def _cuantizar_celda(punto: Tuple[float, float], tamano_celda: float) -> Tuple[int, int]:
-    """Asigna un punto normalizado [0.0, 1.0] a su celda discreta de grilla espacial."""
-    delta = max(1e-3, float(tamano_celda))
-    return (int(math.floor(punto[0] / delta)), int(math.floor(punto[1] / delta)))
+def _normalizar_punto(punto: Tuple[float, float]) -> Tuple[float, float]:
+    """Acota y redondea una coordenada normalizada `(x, y)` al intervalo `[0.0, 1.0]`."""
+    px = max(0.0, min(1.0, float(punto[0])))
+    py = max(0.0, min(1.0, float(punto[1])))
+    return (round(px, 6), round(py, 6))
 
 
-def contar_revisitas_grilla(
-    puntos: Sequence[Tuple[float, float]],
-    tamano_celda: float,
+def _calcular_incremento_angular(
+    curr_dir: Tuple[float, float],
+    first_dir: Tuple[float, float],
 ) -> int:
-    """Cuenta cuántas veces una trayectoria retorna a celdas espaciales previas.
-
-    Por qué se comprimen celdas consecutivas iguales:
-    Un peatón que se detiene dentro de una misma celda durante varios fotogramas no
-    está recorriendo una trayectoria repetitiva; solo se contabiliza una revisita cuando
-    abandona una celda hacia otra distinta y regresa posteriormente a una celda ya visitada.
+    """Calcula el incremento de `N_angle` según las reglas de 90° y 160° de Zhang et al. (2023).
 
     Args:
-        puntos: Secuencia ordenada de puntos (x, y) normalizados ya filtrados.
-        tamano_celda: Resolución espacial de cada celda en coordenadas normalizadas.
+        curr_dir: Vector unitario de dirección del desplazamiento actual.
+        first_dir: Vector unitario de dirección del primer paso significativo de la pista.
 
     Returns:
-        Número entero de revisitas espaciales (>= 0).
+        `2` si el ángulo excede 160°, `1` si excede 90°, o `0` en caso contrario.
     """
-    if len(puntos) < 3:
-        return 0
-
-    celdas_visitadas: Set[Tuple[int, int]] = set()
-    celda_anterior: Optional[Tuple[int, int]] = None
-    revisitas = 0
-
-    for punto in puntos:
-        celda_actual = _cuantizar_celda(punto, tamano_celda)
-        if celda_actual == celda_anterior:
-            continue
-        if celda_actual in celdas_visitadas:
-            revisitas += 1
-        else:
-            celdas_visitadas.add(celda_actual)
-        celda_anterior = celda_actual
-
-    return revisitas
+    cos_theta = (curr_dir[0] * first_dir[0]) + (curr_dir[1] * first_dir[1])
+    cos_theta = max(-1.0, min(1.0, cos_theta))
+    if cos_theta < _COS_160:
+        return 2
+    if cos_theta < _COS_90:
+        return 1
+    return 0
 
 
-def evaluar_puntos_trayectoria(
-    puntos_filtrados: Sequence[Tuple[float, float]],
+def _evaluar_estado_zhang(
+    estado: _EstadoPistaZhang,
     parametros: ParametrosTrayectoriaRecurrente,
+    ancho_ref: float,
+    alto_ref: float,
 ) -> ResultadoTrayectoria:
-    """Evalúa índice de rectitud y revisitas en grilla sobre puntos espacialmente filtrados.
+    """Evalúa los acumuladores de Zhang frente a los umbrales del cerco y sensibilidad activa.
 
-    Por qué se exige `recorrido_acumulado >= recorrido_minimo` antes de evaluar rectitud:
-    Un movimiento diminuto seguido de un pequeño retroceso arrojaría un índice de rectitud
-    cercano a cero pese a que el peatón apenas cambió de postura. Exigir una longitud mínima
-    de caminata elimina falsas alarmas por movimientos posturales sin desplazamiento real.
+    Por qué se usa la regla combinada `supera_distancia AND supera_angulo`:
+    Conforme a Zhang et al. (2023, Sec. 3.5, pág. 345), exigir simultáneamente distancia
+    recorrida y cambios angulares elimina falsos positivos tanto en peatones que cruzan
+    en línea recta (alta distancia, 0 giros) como en sujetos casi inmóviles con giros
+    posturales locales (ángulos altos, distancia insuficiente).
 
     Args:
-        puntos_filtrados: Puntos (x, y) normalizados tras aplicar supresión de jitter.
-        parametros: Perfil de umbrales correspondiente a la sensibilidad activa.
+        estado: Acumuladores vigentes de la pista en memoria.
+        parametros: Perfil de sensibilidad activo (`factor_distancia`, `umbral_cambios_angulares`).
+        ancho_ref: Ancho normalizado del bounding box del cerco virtual activo.
+        alto_ref: Alto normalizado del bounding box del cerco virtual activo.
 
     Returns:
         Instancia inmutable `ResultadoTrayectoria` con el veredicto de recurrencia.
     """
-    total = len(puntos_filtrados)
-    if total == 0:
-        return ResultadoTrayectoria()
-    if total == 1:
-        return ResultadoTrayectoria(puntos_filtrados=1)
-
-    recorrido = 0.0
-    for idx in range(1, total):
-        recorrido += _distancia_euclidiana(puntos_filtrados[idx - 1], puntos_filtrados[idx])
-
-    desplazamiento = _distancia_euclidiana(puntos_filtrados[0], puntos_filtrados[-1])
-    rectitud = min(1.0, max(0.0, desplazamiento / recorrido)) if recorrido > 1e-6 else 1.0
-    revisitas = contar_revisitas_grilla(puntos_filtrados, parametros.tamano_celda_grilla)
-
-    suficiente_movimiento = (
-        total >= parametros.puntos_minimos
-        and recorrido >= parametros.recorrido_minimo
-    )
-    es_recurrente = bool(
-        suficiente_movimiento
-        and (
-            rectitud <= parametros.indice_rectitud_max
-            or revisitas >= parametros.revisitas_minimas
-        )
-    )
+    umbral_w = parametros.factor_distancia * max(_DIM_REF_MIN, float(ancho_ref))
+    umbral_h = parametros.factor_distancia * max(_DIM_REF_MIN, float(alto_ref))
+    supera_distancia = (estado.distancia_w > umbral_w) or (estado.distancia_h > umbral_h)
+    supera_angulo = estado.puntaje_angular > parametros.umbral_cambios_angulares
+    es_recurrente = bool(supera_distancia and supera_angulo)
 
     return ResultadoTrayectoria(
-        puntos_filtrados=total,
-        recorrido_acumulado=round(recorrido, 6),
-        desplazamiento_neto=round(desplazamiento, 6),
-        indice_rectitud=round(rectitud, 6),
-        revisitas_zona=revisitas,
+        puntos_filtrados=estado.puntos_filtrados,
+        distancia_acumulada_w=round(estado.distancia_w, 6),
+        distancia_acumulada_h=round(estado.distancia_h, 6),
+        umbral_distancia_w=round(umbral_w, 6),
+        umbral_distancia_h=round(umbral_h, 6),
+        puntaje_angular=estado.puntaje_angular,
+        supera_distancia=supera_distancia,
+        supera_angulo=supera_angulo,
         es_recurrente=es_recurrente,
     )
 
 
-# --- Gestor con estado en RAM de historiales filtrados por track_id ---
-class AnalizadorTrayectoriaRecurrente:
-    """Gestiona historiales filtrados en RAM y evalúa recurrencia por `track_id` (US-06).
+def _actualizar_estado_con_punto(
+    estado: _EstadoPistaZhang,
+    punto_norm: Tuple[float, float],
+    dist_min_paso: float,
+) -> None:
+    """Aplica deadband anti-jitter y actualiza `D_W`, `D_H` y `N_angle` en el estado de pista."""
+    dx = punto_norm[0] - estado.ultimo_punto[0]
+    dy = punto_norm[1] - estado.ultimo_punto[1]
+    norma = math.hypot(dx, dy)
+    if norma < dist_min_paso:
+        return
 
-    Mantiene una cola circular acotada por cada peatón activo dentro del cerco para
-    operar con consumo de memoria estable (RNF-01) y permite ajustar la sensibilidad
-    en caliente sin descartar el historial recorrido en la sesión.
+    estado.distancia_w += abs(dx)
+    estado.distancia_h += abs(dy)
+    curr_dir = (dx / norma, dy / norma)
+
+    if estado.first_direction is None:
+        estado.first_direction = curr_dir
+    else:
+        estado.puntaje_angular += _calcular_incremento_angular(curr_dir, estado.first_direction)
+
+    estado.ultimo_punto = punto_norm
+    estado.puntos_filtrados += 1
+
+
+# --- Gestor con estado en RAM de acumuladores de Zhang por track_id ---
+class AnalizadorTrayectoriaRecurrente:
+    """Gestiona acumuladores de Zhang et al. (2023) en RAM por `track_id` (US-06 / RF-09).
+
+    Opera con complejidad O(1) en tiempo y memoria por peatón (sin colas largas en RAM,
+    cumpliendo RNF-01) y permite actualizar la sensibilidad en caliente sin descartar
+    la distancia ni el puntaje angular acumulados en la sesión.
     """
 
     def __init__(
@@ -297,7 +310,7 @@ class AnalizadorTrayectoriaRecurrente:
         """
         self._sensibilidad = NivelSensibilidadTrayectoria.desde_valor(sensibilidad)
         self._parametros_custom = parametros_personalizados
-        self._historiales: Dict[int, Deque[Tuple[float, float]]] = {}
+        self._estados: Dict[int, _EstadoPistaZhang] = {}
 
     @property
     def sensibilidad(self) -> NivelSensibilidadTrayectoria:
@@ -306,21 +319,21 @@ class AnalizadorTrayectoriaRecurrente:
 
     @property
     def parametros_activos(self) -> ParametrosTrayectoriaRecurrente:
-        """Retorna el bloque de hiperparámetros geométricos vigente."""
+        """Retorna el bloque de hiperparámetros de Zhang vigente."""
         if self._parametros_custom is not None:
             return self._parametros_custom
         return PERFILES_SENSIBILIDAD_TRAYECTORIA[self._sensibilidad]
 
     @property
     def pistas_registradas(self) -> int:
-        """Cantidad de `track_id` con historial espacial retenido actualmente en memoria."""
-        return len(self._historiales)
+        """Cantidad de `track_id` con acumuladores retenidos actualmente en memoria."""
+        return len(self._estados)
 
     def actualizar_sensibilidad(
         self,
         nueva_sensibilidad: Union[str, int, NivelSensibilidadTrayectoria],
     ) -> None:
-        """Actualiza el perfil de sensibilidad en caliente conservando historiales activos.
+        """Actualiza el perfil de sensibilidad en caliente conservando acumuladores activos.
 
         Args:
             nueva_sensibilidad: Nuevo nivel ('baja'/'media'/'alta' o 1/2/3).
@@ -332,60 +345,64 @@ class AnalizadorTrayectoriaRecurrente:
         self,
         track_id: int,
         punto: Tuple[float, float],
+        *,
+        ancho_ref: float = 1.0,
+        alto_ref: float = 1.0,
     ) -> ResultadoTrayectoria:
-        """Aplica filtrado espacial (deadband) al nuevo punto y evalúa recurrencia.
+        """Aplica filtrado espacial (deadband), actualiza Zhang y evalúa recurrencia.
 
         Args:
             track_id: Identificador continuo del peatón asignado por ByteTrack.
             punto: Coordenada normalizada `(x, y)` del punto de apoyo de pies en `[0.0, 1.0]`.
+            ancho_ref: Ancho normalizado de referencia (bounding box del cerco virtual).
+            alto_ref: Alto normalizado de referencia (bounding box del cerco virtual).
 
         Returns:
             `ResultadoTrayectoria` calculado con el perfil de sensibilidad vigente.
         """
         params = self.parametros_activos
-        px = max(0.0, min(1.0, float(punto[0])))
-        py = max(0.0, min(1.0, float(punto[1])))
-        punto_norm = (round(px, 6), round(py, 6))
+        punto_norm = _normalizar_punto(punto)
 
-        historial = self._historiales.get(track_id)
-        if historial is None:
-            historial = deque(maxlen=params.max_puntos_ventana)
-            historial.append(punto_norm)
-            self._historiales[track_id] = historial
+        estado = self._estados.get(track_id)
+        if estado is None:
+            estado = _EstadoPistaZhang(punto_inicial=punto_norm)
+            self._estados[track_id] = estado
         else:
-            # Supresión de jitter: solo incorporar el punto si supera el radio mínimo de paso
-            if _distancia_euclidiana(historial[-1], punto_norm) >= params.dist_min_paso:
-                historial.append(punto_norm)
+            _actualizar_estado_con_punto(estado, punto_norm, params.dist_min_paso)
 
-        return evaluar_puntos_trayectoria(tuple(historial), params)
+        return _evaluar_estado_zhang(estado, params, ancho_ref=ancho_ref, alto_ref=alto_ref)
 
     def evaluar_secuencia(
         self,
         puntos_crudos: Sequence[Tuple[float, float]],
+        *,
+        ancho_ref: float = 1.0,
+        alto_ref: float = 1.0,
     ) -> ResultadoTrayectoria:
         """Evalúa de forma pura (sin estado) una secuencia completa de puntos normalizados.
 
         Args:
             puntos_crudos: Lista cronológica de coordenadas `(x, y)` en `[0.0, 1.0]`.
+            ancho_ref: Ancho normalizado de referencia (bounding box del cerco virtual).
+            alto_ref: Alto normalizado de referencia (bounding box del cerco virtual).
 
         Returns:
-            `ResultadoTrayectoria` tras aplicar filtrado espacial, rectitud y revisitas.
+            `ResultadoTrayectoria` tras aplicar deadband, distancia acumulada y ángulos de Zhang.
         """
+        if not puntos_crudos:
+            return ResultadoTrayectoria()
+
         params = self.parametros_activos
-        filtrados: Deque[Tuple[float, float]] = deque(maxlen=params.max_puntos_ventana)
-        for pt in puntos_crudos:
-            p_norm = (
-                round(max(0.0, min(1.0, float(pt[0]))), 6),
-                round(max(0.0, min(1.0, float(pt[1]))), 6),
-            )
-            if not filtrados or _distancia_euclidiana(filtrados[-1], p_norm) >= params.dist_min_paso:
-                filtrados.append(p_norm)
-        return evaluar_puntos_trayectoria(tuple(filtrados), params)
+        estado = _EstadoPistaZhang(punto_inicial=_normalizar_punto(puntos_crudos[0]))
+        for pt in puntos_crudos[1:]:
+            _actualizar_estado_con_punto(estado, _normalizar_punto(pt), params.dist_min_paso)
+
+        return _evaluar_estado_zhang(estado, params, ancho_ref=ancho_ref, alto_ref=alto_ref)
 
     def eliminar_pista(self, track_id: int) -> None:
-        """Elimina de memoria RAM el historial espacial del peatón indicado."""
-        self._historiales.pop(track_id, None)
+        """Elimina de memoria RAM los acumuladores del peatón indicado."""
+        self._estados.pop(track_id, None)
 
     def reiniciar(self) -> None:
-        """Purga todos los historiales de trayectorias al limpiar cerco o cerrar sesión."""
-        self._historiales.clear()
+        """Purga todos los acumuladores de trayectorias al limpiar cerco o cerrar sesión."""
+        self._estados.clear()

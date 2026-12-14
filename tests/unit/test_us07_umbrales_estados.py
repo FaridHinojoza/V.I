@@ -145,7 +145,7 @@ def _crear_cliente_ws(
 # ===========================================================================
 
 
-@pytest.mark.parametrize("valor_invalido", [True, False, float("nan"), float("inf"), 4.9, 60.1])
+@pytest.mark.parametrize("valor_invalido", [True, False, float("nan"), float("inf"), 4.9, 300.1])
 def test_us07_dominio_rechaza_tiempos_invalidos_booleanos_y_no_finitos(
     valor_invalido: Any,
 ) -> None:
@@ -182,21 +182,23 @@ def test_us07_ws_actualizar_umbrales_y_rechazo_controlado_sin_cerrar_canal() -> 
         assert ack1["umbrales_activos"]["nivel_trayectoria"] == 3
         assert ack1["estado_cerco"] == "verde"
 
-        # 2. Actualización con código numérico de deslizador (1 = Baja)
+        # 2. Actualización con código numérico de deslizador (1 = Baja) y rango ampliado (300 s)
         ws.send_json(
             {
                 "tipo": "actualizar_umbrales",
-                "tiempo_permanencia_seg": 45,
+                "tiempo_permanencia_seg": 300,
                 "nivel_trayectoria": 1,
             }
         )
         ack2 = ws.receive_json()
         assert ack2["tipo"] == "umbrales_actualizados"
-        assert ack2["umbrales_activos"]["tiempo_permanencia_seg"] == 45.0
+        assert ack2["umbrales_activos"]["tiempo_permanencia_seg"] == 300.0
         assert ack2["umbrales_activos"]["sensibilidad_trayectoria"] == "baja"
         assert ack2["umbrales_activos"]["nivel_trayectoria"] == 1
+        assert ack2["umbrales_activos"]["factor_distancia"] == 2.5
+        assert ack2["umbrales_activos"]["umbral_cambios_angulares"] == 8
 
-        # 3. Intento fuera de rango (2 s) -> error_umbrales preservando valores previos (45 s / baja)
+        # 3. Intento fuera de rango (2 s) -> error_umbrales preservando valores previos (300 s / baja)
         ws.send_json(
             {
                 "tipo": "actualizar_umbrales",
@@ -206,8 +208,8 @@ def test_us07_ws_actualizar_umbrales_y_rechazo_controlado_sin_cerrar_canal() -> 
         )
         err1 = ws.receive_json()
         assert err1["tipo"] == "error_umbrales"
-        assert "5" in err1["mensaje"] and "60" in err1["mensaje"]
-        assert err1["umbrales_activos"]["tiempo_permanencia_seg"] == 45.0
+        assert "5" in err1["mensaje"] and "300" in err1["mensaje"]
+        assert err1["umbrales_activos"]["tiempo_permanencia_seg"] == 300.0
         assert err1["umbrales_activos"]["sensibilidad_trayectoria"] == "baja"
 
         # 4. Payload vacío sin parámetros -> error_umbrales sin cerrar el canal
@@ -331,12 +333,12 @@ def test_us07_cp05_ajuste_umbral_tiempo_en_vivo_transiciona_verde_amarillo_rojo_
 
 def test_us07_cp05_ajuste_sensibilidad_trayectoria_en_vivo_activa_rojo_sin_perder_ruta() -> None:
     """Subir sensibilidad de Baja a Alta en vivo dispara alerta de trayectoria recurrente."""
-    # Recorrido en U moderado con pasos solapados para ByteTrack (L ~ 0.30, D ~ 0.02):
-    # no dispara en BAJA (recorrido_minimo=0.45), sí dispara en ALTA (recorrido_minimo=0.22).
-    puntos_u = [
-        0.34, 0.365, 0.39, 0.415, 0.44, 0.465, 0.49,
-        0.465, 0.44, 0.415, 0.39, 0.365, 0.35,
-    ]
+    # Recorrido en vaivén con pasos cortos (0.025) solapados para ByteTrack en cerco [0.2..0.8] (ancho 0.60):
+    # ida 0.27 -> 0.62 (0.35) y vuelta 0.62 -> 0.295 (0.325) => D_W = 0.675 y giros >160° (+2).
+    # No dispara en BAJA (D_th = 1.50, N_th = 8), sí dispara en ALTA (D_th = 0.60, N_th = 2).
+    ida = [round(0.27 + i * 0.025, 4) for i in range(15)]  # 0.27 -> 0.62
+    vuelta = [round(0.62 - i * 0.025, 4) for i in range(1, 14)]  # 0.595 -> 0.295
+    puntos_u = ida + vuelta
     estado = {"idx": 0, "t": 0.0}
 
     def _predictor_recorrido(subimg: Any, **_kw: Any) -> Sequence[CajaDeteccionCruda]:
@@ -511,8 +513,8 @@ def test_us07_frontend_controles_umbrales_y_semaforo_estados_cerco() -> None:
     )
     mon_js = (raiz / "frontend" / "js" / "monitoreo.js").read_text(encoding="utf-8")
 
-    # HTML: deslizadores reglamentarios, botón aplicar, feedback y badge de estado del cerco
-    assert 'id="umbral-tiempo" min="5" max="60"' in html
+    # HTML: deslizadores reglamentarios (5..300 s y presets Zhang 1..3), botón aplicar y badge
+    assert 'id="umbral-tiempo" min="5" max="300"' in html
     assert 'id="umbral-trayectoria" min="1" max="3"' in html
     assert 'id="aplicar-umbrales"' in html
     assert 'id="umbrales-feedback"' in html

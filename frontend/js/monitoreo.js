@@ -241,7 +241,7 @@
           objetivo: inputUmbralTiempo,
           etiquetaPaso: "Paso " + (5 + offset) + " de " + totalPasos,
           titulo: "Configure el tiempo máximo en la zona",
-          texto: "Define cuántos segundos puede permanecer una persona dentro del cerco antes de activar una alerta. Deslice entre 5 y 60 segundos.",
+          texto: "Define cuántos segundos puede permanecer una persona dentro del cerco antes de activar una alerta. Deslice entre 5 y 300 segundos.",
           accionTexto: "Siguiente",
           onAccion: function () { avanzarPasoGuiaUmbrales(1); }
         };
@@ -251,7 +251,7 @@
           objetivo: inputUmbralTrayectoria,
           etiquetaPaso: "Paso " + (6 + offset) + " de " + totalPasos,
           titulo: "Configure el recorrido repetitivo",
-          texto: "Detecta cuando una persona camina de ida y vuelta o da vueltas dentro de la zona. Use bajo para permitir más desplazamiento, medio para uso normal y alto para alertar más rápido.",
+          texto: "Detecta recorridos repetitivos combinando distancia acumulada y cambios de dirección (>90° y >160°) dentro de la zona. Use Bajo para permitir más desplazamiento, Medio para uso normal y Alto para alertar más rápido.",
           accionTexto: "Siguiente",
           onAccion: function () { avanzarPasoGuiaUmbrales(2); }
         };

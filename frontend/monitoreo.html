@@ -214,8 +214,8 @@
               </span>
               <span class="slider-pill" id="umbral-tiempo-valor">15 s</span>
             </div>
-            <input class="slider" type="range" id="umbral-tiempo" min="5" max="60" step="1" value="15" aria-valuetext="15 segundos">
-            <div class="slider-scale"><span>5 s</span><span>60 s</span></div>
+            <input class="slider" type="range" id="umbral-tiempo" min="5" max="300" step="1" value="15" aria-valuetext="15 segundos">
+            <div class="slider-scale"><span>5 s</span><span>300 s</span></div>
           </div>
 
           <div class="slider-group">
@@ -224,7 +224,7 @@
                 <label class="slider-label" for="umbral-trayectoria">Recorrido repetitivo</label>
                 <span class="help-tip-wrap">
                   <button class="help-tip-btn" type="button" aria-label="¿Qué es el recorrido repetitivo?" aria-describedby="tip-umbral-trayectoria">?</button>
-                  <span class="help-tip-bubble" id="tip-umbral-trayectoria" role="tooltip">Detecta cuando una persona camina de ida y vuelta o da vueltas dentro de la zona. Use bajo para permitir más desplazamiento, medio para uso normal y alto para alertar más rápido.</span>
+                  <span class="help-tip-bubble" id="tip-umbral-trayectoria" role="tooltip">Detecta recorridos repetitivos combinando distancia acumulada y cambios de dirección (>90° y >160°) dentro de la zona. Use Bajo para permitir más desplazamiento, Medio para uso normal y Alto para alertar más rápido.</span>
                 </span>
               </span>
               <span class="slider-pill" id="umbral-trayectoria-valor">Medio</span>
@@ -314,9 +314,9 @@
 
   <script src="/static/js/common.js?v=4.34"></script>
   <script src="/static/js/components/guia_contextual.js?v=4.29"></script>
-  <script src="/static/js/components/cerco_canvas.js?v=4.20"></script>
-  <script src="/static/js/components/umbrales_panel.js?v=4.28"></script>
+  <script src="/static/js/components/cerco_canvas.js?v=4.35"></script>
+  <script src="/static/js/components/umbrales_panel.js?v=4.35"></script>
   <script src="/static/js/components/alertas_panel.js?v=4.27"></script>
-  <script src="/static/js/monitoreo.js?v=4.28"></script>
+  <script src="/static/js/monitoreo.js?v=4.35"></script>
 </body>
 </html>

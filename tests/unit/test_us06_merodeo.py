@@ -1,9 +1,9 @@
 """Pruebas unitarias e integrales para la Historia de Usuario 6 (US-06 / RF-09 / CP-05).
 
 Verifica sobre CPU y memoria RAM conforme a Requisitos_Sistema_VI V 1.2:
-1. `AnalizadorTrayectoriaRecurrente`: filtrado espacial (deadband contra jitter),
-   índice de rectitud (D/L), revisitas espaciales en grilla (sin conteo de giros bruscos)
-   y diferenciación de perfiles de sensibilidad (Baja / Media / Alta).
+1. `AnalizadorTrayectoriaRecurrente` (Zhang et al., 2023): filtrado espacial (deadband contra
+   jitter), distancia acumulada `D_W`/`D_H` escalada al bounding box del cerco, cambios angulares
+   `>90°` (+1) y `>160°` (+2), regla combinada `Distancia AND Ángulo` y presets Baja/Media/Alta.
 2. `EvaluadorMerodeo`: verificación Point-in-Polygon, acumulación de `tiempo_estancia_seg`,
    detección por permanencia prolongada y por trayectoria recurrente, tolerancia a oclusiones
    breves, deduplicación de alertas, actualización de umbrales en caliente y estados Verde/Amarillo/Rojo.
@@ -171,7 +171,7 @@ def _crear_cliente_ws(
 
 
 # ===========================================================================
-# 1. Pruebas Unitarias de Trayectoria Recurrente (RF-09 / Sin giros bruscos)
+# 1. Pruebas Unitarias de Trayectoria Recurrente (RF-09 / Zhang et al., 2023)
 # ===========================================================================
 
 
@@ -193,87 +193,141 @@ def test_us06_trayectoria_peaton_estatico_filtra_jitter_sin_falso_positivo() -> 
     offsets = [0.0, 0.002, -0.003, 0.001, -0.002, 0.003, -0.001, 0.002]
     ultimo = None
     for dx in offsets:
-        ultimo = analizador.registrar_y_evaluar(1, (0.50 + dx, 0.55 + dx * 0.5))
+        ultimo = analizador.registrar_y_evaluar(
+            1,
+            (0.50 + dx, 0.55 + dx * 0.5),
+            ancho_ref=0.60,
+            alto_ref=0.60,
+        )
 
     assert ultimo is not None
     assert ultimo.puntos_filtrados == 1
-    assert ultimo.recorrido_acumulado == 0.0
-    assert ultimo.revisitas_zona == 0
+    assert ultimo.distancia_acumulada_w == 0.0
+    assert ultimo.distancia_acumulada_h == 0.0
+    assert ultimo.puntaje_angular == 0
     assert ultimo.es_recurrente is False
 
 
 def test_us06_trayectoria_transito_lineal_normal_no_dispara_recurrencia() -> None:
-    """Un peatón que cruza el cerco en línea recta tiene alta rectitud y 0 revisitas."""
+    """Cruzar en línea recta aunque supere distancia tiene puntaje_angular=0 -> no recurre."""
     analizador = AnalizadorTrayectoriaRecurrente(NivelSensibilidadTrayectoria.ALTA)
     resultado = None
-    for paso in range(15):
-        x = 0.22 + paso * 0.035
-        resultado = analizador.registrar_y_evaluar(1, (x, 0.55))
+    # Cruce lineal amplio (D_W = 0.70 > 1.0 * 0.60), pero sin cambios de dirección
+    for paso in range(21):
+        x = 0.15 + paso * 0.035
+        resultado = analizador.registrar_y_evaluar(
+            1,
+            (x, 0.55),
+            ancho_ref=0.60,
+            alto_ref=0.60,
+        )
 
     assert resultado is not None
-    assert resultado.recorrido_acumulado > 0.45
-    assert resultado.indice_rectitud >= 0.98
-    assert resultado.revisitas_zona == 0
+    assert resultado.distancia_acumulada_w > resultado.umbral_distancia_w
+    assert resultado.supera_distancia is True
+    assert resultado.puntaje_angular == 0
+    assert resultado.supera_angulo is False
     assert resultado.es_recurrente is False
 
 
-def test_us06_trayectoria_ida_y_vuelta_detecta_recurrencia_por_rectitud_y_revisitas() -> None:
-    """Caminar repetidamente ida y vuelta dentro del cerco activa trayectoria recurrente."""
+def test_us06_trayectoria_giros_cortos_sin_distancia_suficiente_no_dispara_recurrencia() -> None:
+    """Giros >160° en un tramo corto (D_W <= umbral) no disparan por la regla AND de Zhang."""
     analizador = AnalizadorTrayectoriaRecurrente(NivelSensibilidadTrayectoria.MEDIA)
-    xs_ida = [0.30 + i * 0.03 for i in range(9)]  # 0.30 -> 0.54 (L = 0.24)
-    xs_vuelta = list(reversed(xs_ida[:-1]))  # 0.51 -> 0.30 (L total = 0.48, D = 0.0)
+    # Oscilación corta: 0.50 -> 0.52 -> 0.50 -> 0.52 -> 0.50 -> 0.52 -> 0.50 (D_W = 0.12 << 0.90)
+    puntos_cortos = [
+        (0.50, 0.50),
+        (0.52, 0.50),
+        (0.50, 0.50),
+        (0.52, 0.50),
+        (0.50, 0.50),
+        (0.52, 0.50),
+        (0.50, 0.50),
+    ]
+    resultado = analizador.evaluar_secuencia(puntos_cortos, ancho_ref=0.60, alto_ref=0.60)
+
+    assert resultado.puntaje_angular > 4
+    assert resultado.supera_angulo is True
+    assert resultado.supera_distancia is False
+    assert resultado.es_recurrente is False
+
+
+def test_us06_trayectoria_ida_y_vuelta_detecta_recurrencia_por_distancia_y_angulo() -> None:
+    """Caminar ida y vuelta dentro del cerco supera D_W > 1.5*W y N_angle > 4 (Zhang MEDIA)."""
+    analizador = AnalizadorTrayectoriaRecurrente(NivelSensibilidadTrayectoria.MEDIA)
+    # En cerco de ancho 0.60, MEDIA exige D_W > 0.90 y N_angle > 4.
+    # Dos recorridos completos ida y vuelta entre 0.25 y 0.55 => D_W = 1.20 y múltiples giros >160° (+2).
+    ida = [0.25 + i * 0.05 for i in range(7)]  # 0.25 -> 0.55 (0.30)
+    vuelta = list(reversed(ida[:-1]))  # 0.50 -> 0.25 (0.30)
+    recorrido = ida + vuelta + ida[1:] + vuelta
 
     resultado = None
-    for x in xs_ida + xs_vuelta:
-        resultado = analizador.registrar_y_evaluar(7, (x, 0.50))
+    for x in recorrido:
+        resultado = analizador.registrar_y_evaluar(
+            7,
+            (x, 0.50),
+            ancho_ref=0.60,
+            alto_ref=0.60,
+        )
 
     assert resultado is not None
-    assert resultado.recorrido_acumulado >= 0.45
-    assert resultado.indice_rectitud <= 0.10
-    assert resultado.revisitas_zona >= 3
+    assert resultado.distancia_acumulada_w > resultado.umbral_distancia_w
+    assert resultado.supera_distancia is True
+    assert resultado.puntaje_angular > 4
+    assert resultado.supera_angulo is True
     assert resultado.es_recurrente is True
 
 
 def test_us06_trayectoria_circular_detecta_recurrencia() -> None:
-    """Un recorrido circular dentro de la zona presenta rectitud baja y es recurrente."""
+    """Un recorrido circular prolongado supera distancia acumulada y cambios >90°/>160°."""
     analizador = AnalizadorTrayectoriaRecurrente(NivelSensibilidadTrayectoria.MEDIA)
-    centro_x, centro_y, radio = 0.50, 0.50, 0.08
+    centro_x, centro_y, radio = 0.50, 0.50, 0.16
     resultado = None
-    for paso in range(25):
-        angulo = (2.0 * math.pi * paso) / 24.0
+    # Dos vueltas completas: D_W y D_H acumulados > 1.20 (> 0.90) y varios pasos >90°/+1 y >160°/+2
+    for paso in range(49):
+        angulo = (4.0 * math.pi * paso) / 48.0
         px = centro_x + radio * math.cos(angulo)
         py = centro_y + radio * math.sin(angulo)
-        resultado = analizador.registrar_y_evaluar(3, (px, py))
+        resultado = analizador.registrar_y_evaluar(
+            3,
+            (px, py),
+            ancho_ref=0.60,
+            alto_ref=0.60,
+        )
 
     assert resultado is not None
-    assert resultado.recorrido_acumulado >= 0.45
-    assert resultado.indice_rectitud <= 0.15
+    assert resultado.supera_distancia is True
+    assert resultado.supera_angulo is True
     assert resultado.es_recurrente is True
 
 
 def test_us06_sensibilidad_alta_media_baja_diferencia_umbral_y_actualiza_en_caliente() -> None:
     """Sensibilidad ALTA detecta recorridos más cortos que BAJA y reevalúa en caliente."""
-    # Recorrido en U moderado: ida 0.14 + regreso 0.12 => L = 0.26, D = 0.02, S ~ 0.077
+    # En cerco de ancho 0.60:
+    # - BAJA exige D_W > 1.50 (2.5x) y N_angle > 8
+    # - ALTA exige D_W > 0.60 (1.0x) y N_angle > 2
+    # Vaivén moderado: 0.25 -> 0.58 (0.33) -> 0.25 (0.33) => D_W = 0.66 y N_angle = 6 (>2, <=8)
     puntos_moderados = [
-        (0.35, 0.50),
-        (0.40, 0.50),
-        (0.45, 0.50),
-        (0.49, 0.50),
-        (0.45, 0.50),
-        (0.40, 0.50),
-        (0.37, 0.50),
+        (0.25, 0.50),
+        (0.36, 0.50),
+        (0.47, 0.50),
+        (0.58, 0.50),
+        (0.47, 0.50),
+        (0.36, 0.50),
+        (0.25, 0.50),
     ]
 
     analizador = AnalizadorTrayectoriaRecurrente(NivelSensibilidadTrayectoria.BAJA)
     res_baja = None
     for pt in puntos_moderados:
-        res_baja = analizador.registrar_y_evaluar(1, pt)
+        res_baja = analizador.registrar_y_evaluar(1, pt, ancho_ref=0.60, alto_ref=0.60)
     assert res_baja is not None
-    assert res_baja.es_recurrente is False  # En BAJA exige recorrido_minimo >= 0.45
+    assert res_baja.es_recurrente is False
 
-    # Subir sensibilidad a ALTA en caliente sin perder el historial registrado
+    # Subir sensibilidad a ALTA en caliente sin perder los acumuladores registrados
     analizador.actualizar_sensibilidad(NivelSensibilidadTrayectoria.ALTA)
-    res_alta = analizador.registrar_y_evaluar(1, (0.36, 0.50))
+    res_alta = analizador.registrar_y_evaluar(1, (0.25, 0.50), ancho_ref=0.60, alto_ref=0.60)
+    assert res_alta.supera_distancia is True
+    assert res_alta.supera_angulo is True
     assert res_alta.es_recurrente is True
 
 
@@ -282,16 +336,24 @@ def test_us06_sensibilidad_alta_media_baja_diferencia_umbral_y_actualiza_en_cali
 # ===========================================================================
 
 
-def test_us06_umbrales_merodeo_validacion_rango_5_a_60() -> None:
-    """Verifica los límites reglamentarios [5..60] segundos de UmbralesMerodeo."""
+def test_us06_umbrales_merodeo_validacion_rango_5_a_300() -> None:
+    """Verifica los límites [5..300] segundos y exposición de presets Zhang en UmbralesMerodeo."""
     umbrales = UmbralesMerodeo(tiempo_permanencia_seg=15.0, sensibilidad_trayectoria=2)  # type: ignore[arg-type]
     assert umbrales.tiempo_permanencia_seg == 15.0
     assert umbrales.sensibilidad_trayectoria is NivelSensibilidadTrayectoria.MEDIA
+    serializado = umbrales.to_dict()
+    assert serializado["factor_distancia"] == 1.5
+    assert serializado["umbral_cambios_angulares"] == 4
+
+    umbrales_max = UmbralesMerodeo(tiempo_permanencia_seg=300.0, sensibilidad_trayectoria="baja")
+    assert umbrales_max.tiempo_permanencia_seg == 300.0
+    assert umbrales_max.to_dict()["factor_distancia"] == 2.5
+    assert umbrales_max.to_dict()["umbral_cambios_angulares"] == 8
 
     with pytest.raises(ValueError):
         UmbralesMerodeo(tiempo_permanencia_seg=4.0)
     with pytest.raises(ValueError):
-        UmbralesMerodeo(tiempo_permanencia_seg=65.0)
+        UmbralesMerodeo(tiempo_permanencia_seg=301.0)
 
 
 def test_us06_permanencia_prolongada_transiciona_verde_amarillo_rojo_y_deduplica() -> None:
@@ -346,15 +408,24 @@ def test_us06_trayectoria_recurrente_dispara_alerta_antes_del_umbral_tiempo() ->
         )
     )
 
-    recorrido_x = [0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.50, 0.45, 0.40, 0.35, 0.30]
+    # En cerco [0.2..0.8] (ancho 0.60), MEDIA exige D_W > 0.90 y N_angle > 4.
+    # Dos ciclos ida y vuelta entre 0.25 y 0.60 => D_W = 1.40 > 0.90 y giros >160° (+2 cada uno).
+    recorrido_x = [
+        0.25, 0.35, 0.45, 0.55, 0.60,
+        0.50, 0.40, 0.30, 0.25,
+        0.35, 0.45, 0.55, 0.60,
+        0.50, 0.40, 0.30, 0.25,
+    ]
     ultimo = None
     for idx, px in enumerate(recorrido_x):
         peaton = _crear_peaton_en(px, 0.55, track_id=2)
         ultimo = evaluador.evaluar(cerco, [peaton], timestamp=idx * 0.5)
 
     assert ultimo is not None
-    assert ultimo.peatones[0].tiempo_estancia_seg == 5.0  # Muy por debajo de 40s
+    assert ultimo.peatones[0].tiempo_estancia_seg == 8.0  # Muy por debajo de 40s
     assert ultimo.peatones[0].merodeo_por_tiempo is False
+    assert ultimo.peatones[0].supera_distancia is True
+    assert ultimo.peatones[0].supera_angulo is True
     assert ultimo.peatones[0].trayectoria_recurrente is True
     assert ultimo.peatones[0].merodeo_confirmado is True
     assert ultimo.peatones[0].motivo_alerta == MotivoAlertaMerodeo.TRAYECTORIA_RECURRENTE.value
