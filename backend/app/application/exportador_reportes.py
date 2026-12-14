@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from bson import ObjectId
 
 from backend.app.application.evaluador_mp4 import serializar_evaluacion_documento
+from backend.app.application.generador_xlsx import generar_excel_alertas
 from backend.app.application.servicio_alertas import serializar_alerta_documento
 from backend.app.infrastructure.repositorio_mongodb import RepositorioMongoDB
 
@@ -160,8 +161,8 @@ class ExportadorReportes:
             Tupla `(contenido_bytes, media_type, nombre_archivo)`.
         """
         fmt = (formato or "json").strip().lower()
-        if fmt not in ("json", "csv"):
-            raise ValueError("El formato de exportación debe ser 'json' o 'csv'.")
+        if fmt not in ("json", "csv", "xlsx"):
+            raise ValueError("El formato de exportación debe ser 'xlsx', 'json' o 'csv'.")
 
         paquete = self.construir_paquete_datos(
             usuario=usuario,
@@ -171,6 +172,14 @@ class ExportadorReportes:
         )
         fecha_slug = datetime.now(timezone.utc).astimezone(_ZONA_LOCAL).strftime("%d-%m-%Y")
         usuario_slug = "".join(ch for ch in usuario if ch.isalnum() or ch in ("_", "-")) or "usuario"
+
+        if fmt == "xlsx":
+            cuerpo_xlsx = generar_excel_alertas(paquete)
+            return (
+                cuerpo_xlsx,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                f"reporte_vi_{usuario_slug}_{fecha_slug}.xlsx",
+            )
 
         if fmt == "json":
             cuerpo = json.dumps(paquete, ensure_ascii=False, indent=2).encode("utf-8")

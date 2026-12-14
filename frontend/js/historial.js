@@ -27,11 +27,7 @@
       onChange: function () { aplicarFiltros(); }
     })
     : null;
-  var dropdownExportar = VI.byId("exportar-dropdown");
-  var btnExportarMenu = VI.byId("btn-exportar-menu");
-  var menuExportar = VI.byId("menu-exportar");
-  var btnExportarCsv = VI.byId("btn-exportar-csv");
-  var btnExportarJson = VI.byId("btn-exportar-json");
+  var btnExportarExcel = VI.byId("btn-exportar-excel");
   var nodoError = VI.byId("hist-error");
   var badgeTotal = VI.byId("hist-total-badge");
   var estadoVacioTabla = VI.byId("historial-vacio");
@@ -124,12 +120,12 @@
         onAccion: function () { mostrarPasoGuiaHistorial(3); }
       };
     }
-    if (indice === 3 && btnExportarMenu) {
+    if (indice === 3 && btnExportarExcel) {
       return {
-        objetivo: btnExportarMenu,
+        objetivo: btnExportarExcel,
         etiquetaPaso: "Paso 4 de 4",
-        titulo: "Exporte su informe de alertas",
-        texto: "Presione Exportar para descargar el historial filtrado en formato CSV o en formato JSON.",
+        titulo: "Exporte su informe en Excel",
+        texto: "Presione Exportar Excel para descargar el historial filtrado en un archivo de Excel listo para revisar.",
         accionTexto: "Finalizar",
         onAccion: function () { mostrarPasoGuiaHistorial(4); }
       };
@@ -510,24 +506,6 @@
     renderizarControlesPaginacion(total, inicio, fin);
   }
 
-  function cerrarMenuExportar(devolverFoco) {
-    if (!menuExportar || !btnExportarMenu) { return; }
-    menuExportar.classList.add("hidden");
-    btnExportarMenu.setAttribute("aria-expanded", "false");
-    if (devolverFoco) { btnExportarMenu.focus(); }
-  }
-
-  function alternarMenuExportar() {
-    if (!menuExportar || !btnExportarMenu || btnExportarMenu.disabled) { return; }
-    var abierto = !menuExportar.classList.contains("hidden");
-    if (abierto) {
-      cerrarMenuExportar(false);
-    } else {
-      menuExportar.classList.remove("hidden");
-      btnExportarMenu.setAttribute("aria-expanded", "true");
-    }
-  }
-
   function renderizarTabla(alertas) {
     alertasCargadas = Array.isArray(alertas) ? alertas : [];
     paginaActual = 1;
@@ -543,18 +521,11 @@
       if (estadoVacioTabla) { estadoVacioTabla.classList.remove("hidden"); }
       if (tablaWrap) { tablaWrap.classList.add("hidden"); }
       if (navPaginacion) { navPaginacion.classList.add("hidden"); }
-      cerrarMenuExportar(false);
-      if (btnExportarMenu) {
-        btnExportarMenu.disabled = true;
-      }
-      if (btnExportarCsv) { btnExportarCsv.disabled = true; }
-      if (btnExportarJson) { btnExportarJson.disabled = true; }
+      if (btnExportarExcel) { btnExportarExcel.disabled = true; }
       return;
     }
 
-    if (btnExportarMenu) { btnExportarMenu.disabled = false; }
-    if (btnExportarCsv) { btnExportarCsv.disabled = false; }
-    if (btnExportarJson) { btnExportarJson.disabled = false; }
+    if (btnExportarExcel) { btnExportarExcel.disabled = false; }
 
     if (estadoVacioTabla) { estadoVacioTabla.classList.add("hidden"); }
     if (tablaWrap) { tablaWrap.classList.remove("hidden"); }
@@ -609,26 +580,24 @@
       });
   }
 
-  function exportarReporte(formato) {
+  function exportarReporteExcel() {
     mostrarError("");
-    cerrarMenuExportar(false);
-    var fmt = formato === "csv" ? "csv" : "json";
-    if (btnExportarMenu) {
-      btnExportarMenu.setAttribute("aria-busy", "true");
-      btnExportarMenu.disabled = true;
+    if (btnExportarExcel) {
+      btnExportarExcel.setAttribute("aria-busy", "true");
+      btnExportarExcel.disabled = true;
     }
     var motivo = selectMotivo ? selectMotivo.value : "";
-    var url = "/api/reportes/exportar?formato=" + fmt + (motivo ? ("&motivo=" + encodeURIComponent(motivo)) : "");
+    var url = "/api/reportes/exportar?formato=xlsx" + (motivo ? ("&motivo=" + encodeURIComponent(motivo)) : "");
 
     fetch(url, { headers: { "Authorization": "Bearer " + token } })
       .then(function (res) {
         if (res.status === 401) { goToLogin(); throw new Error("Sesión expirada."); }
         if (!res.ok) {
-          throw new Error("No se pudo exportar el reporte ." + fmt + ". Verifique su conexión e intente nuevamente.");
+          throw new Error("No se pudo exportar el reporte en Excel. Verifique su conexión e intente nuevamente.");
         }
         var disp = res.headers.get("Content-Disposition") || "";
         var match = /filename="([^"]+)"/i.exec(disp);
-        var filename = match ? match[1] : ("reporte_vi." + fmt);
+        var filename = match ? match[1] : "reporte_vi.xlsx";
         return res.blob().then(function (blob) { return { blob: blob, filename: filename }; });
       })
       .then(function (archivo) {
@@ -640,14 +609,17 @@
         enlace.click();
         document.body.removeChild(enlace);
         setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1000);
+        if (window.VI && window.VI.showToast) {
+          window.VI.showToast("Reporte Excel descargado correctamente.");
+        }
       })
       .catch(function (err) {
-        mostrarError(err.message || ("Error al descargar el reporte ." + fmt + ". Intente nuevamente."));
+        mostrarError(err.message || "Error al descargar el reporte en Excel. Intente nuevamente.");
       })
       .then(function () {
-        if (btnExportarMenu) {
-          btnExportarMenu.removeAttribute("aria-busy");
-          btnExportarMenu.disabled = alertasCargadas.length === 0;
+        if (btnExportarExcel) {
+          btnExportarExcel.removeAttribute("aria-busy");
+          btnExportarExcel.disabled = alertasCargadas.length === 0;
         }
       });
   }
@@ -681,38 +653,7 @@
       }
     });
   }
-  if (btnExportarMenu) {
-    btnExportarMenu.addEventListener("click", function (ev) {
-      ev.stopPropagation();
-      alternarMenuExportar();
-    });
-    btnExportarMenu.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowDown" && menuExportar && menuExportar.classList.contains("hidden")) {
-        ev.preventDefault();
-        alternarMenuExportar();
-        if (btnExportarCsv) { btnExportarCsv.focus(); }
-      }
-    });
-  }
-  if (menuExportar) {
-    menuExportar.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        cerrarMenuExportar(true);
-      } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-        ev.preventDefault();
-        var siguiente = document.activeElement === btnExportarCsv ? btnExportarJson : btnExportarCsv;
-        if (siguiente) { siguiente.focus(); }
-      }
-    });
-  }
-  document.addEventListener("click", function (ev) {
-    if (dropdownExportar && !dropdownExportar.contains(ev.target)) {
-      cerrarMenuExportar(false);
-    }
-  });
-  if (btnExportarCsv) { btnExportarCsv.addEventListener("click", function () { exportarReporte("csv"); }); }
-  if (btnExportarJson) { btnExportarJson.addEventListener("click", function () { exportarReporte("json"); }); }
+  if (btnExportarExcel) { btnExportarExcel.addEventListener("click", exportarReporteExcel); }
   if (btnAmpliar) {
     btnAmpliar.addEventListener("click", function () {
       if (alertaSeleccionada) { visorCtrl.abrirVisor(alertaSeleccionada); }
