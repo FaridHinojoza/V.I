@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.8">
   <link rel="stylesheet" href="/static/css/styles.css?v=4.8">
   <link rel="stylesheet" href="/static/css/visor_alerta.css?v=4.8">
-  <link rel="stylesheet" href="/static/css/historial.css?v=4.8">
+  <link rel="stylesheet" href="/static/css/historial.css?v=4.31">
+  <link rel="stylesheet" href="/static/css/guia_contextual.css?v=4.33">
+  <link rel="stylesheet" href="/static/css/user_menu.css?v=4.17">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
@@ -20,7 +22,7 @@
           <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
           <span>Monitoreo en Vivo</span>
         </button>
-        <button class="tab" type="button" id="tab-evaluacion">
+        <button class="tab hidden" type="button" id="tab-evaluacion">
           <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           <span>Modo Evaluación</span>
         </button>
@@ -31,10 +33,41 @@
       </div>
     </nav>
     <div class="top-nav-actions">
-      <button class="btn btn-secondary" type="button" id="logout-button">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        <span>Cerrar Sesión</span>
-      </button>
+      <button
+        class="btn btn-secondary btn-icon-help"
+        type="button"
+        id="btn-abrir-guia"
+        aria-label="Mostrar guía paso a paso"
+        aria-pressed="false"
+        data-vi-tooltip="Mostrar guía paso a paso"
+      >?</button>
+      <div class="user-menu" id="user-menu">
+        <button
+          class="btn btn-secondary user-menu-trigger"
+          type="button"
+          id="user-menu-trigger"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="user-menu-dropdown"
+          aria-label="Menú de cuenta de usuario"
+        >
+          <span class="user-menu-avatar" aria-hidden="true">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <span class="user-menu-name" id="header-user-name">Usuario</span>
+          <svg class="user-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="user-menu-dropdown" id="user-menu-dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden>
+          <div class="user-menu-header">
+            <span class="user-menu-caption">Conectado como</span>
+            <span class="user-menu-fullname" id="user-menu-full-name">Usuario</span>
+          </div>
+          <button class="user-menu-item user-menu-logout" type="button" id="logout-button" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Cerrar Sesión</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -48,8 +81,8 @@
             <label class="hist-filter-label" for="filtro-motivo">Filtrar por motivo:</label>
             <select class="text-input hist-select" id="filtro-motivo" aria-describedby="hist-error">
               <option value="">Todos los eventos</option>
-              <option value="Exceso de tiempo de permanencia">Exceso de tiempo de permanencia</option>
-              <option value="Trayectoria recurrente">Trayectoria recurrente</option>
+              <option value="Exceso de tiempo de permanencia">Tiempo en zona excedido</option>
+              <option value="Trayectoria recurrente">Recorrido repetitivo</option>
             </select>
           </div>
           <div class="hist-filter-group">
@@ -74,31 +107,15 @@
           <button class="btn btn-secondary hidden" type="button" id="btn-limpiar-filtros">Limpiar filtros</button>
         </div>
         <div class="hist-export-actions">
-          <div class="hist-export-dropdown" id="exportar-dropdown">
-            <button
-              class="btn btn-primary"
-              type="button"
-              id="btn-exportar-menu"
-              data-vi-tooltip-disabled="No existen alertas registradas para exportar."
-              aria-haspopup="menu"
-              aria-expanded="false"
-              aria-controls="menu-exportar"
-            >
-              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Exportar</span>
-              <svg class="ui-icon-sm hist-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="hist-export-menu hidden" id="menu-exportar" role="menu" aria-labelledby="btn-exportar-menu">
-              <button class="hist-export-item" type="button" id="btn-exportar-csv" role="menuitem">
-                <span>Exportar CSV</span>
-                <span class="hist-export-ext">.csv</span>
-              </button>
-              <button class="hist-export-item" type="button" id="btn-exportar-json" role="menuitem">
-                <span>Exportar JSON</span>
-                <span class="hist-export-ext">.json</span>
-              </button>
-            </div>
-          </div>
+          <button
+            class="btn btn-primary"
+            type="button"
+            id="btn-exportar-excel"
+            data-vi-tooltip-disabled="No existen alertas registradas para exportar."
+          >
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Exportar Excel</span>
+          </button>
         </div>
       </div>
       <p class="field-error" id="hist-error" role="alert" aria-live="assertive" hidden></p>
@@ -124,7 +141,7 @@
                   <th scope="col">Fecha y Hora</th>
                   <th scope="col">Identificador</th>
                   <th scope="col">Motivo de Alerta</th>
-                  <th scope="col">Estancia</th>
+                  <th scope="col">Duración en zona</th>
                   <th scope="col">Evidencia</th>
                 </tr>
               </thead>
@@ -161,9 +178,9 @@
             </div>
             <div class="hist-detail-box">
               <h3 class="hist-detail-title">Detalle del Evento Seleccionado</h3>
-              <p class="hist-detail-line">Identificador: <strong id="preview-track-id">Peatón ID #00</strong></p>
+              <p class="hist-detail-line">Identificador: <strong id="preview-track-id">Peatón ID 00</strong></p>
               <p class="hist-detail-line">Motivo: <strong id="preview-motivo">--</strong></p>
-              <p class="hist-detail-line">Tiempo en cerco: <strong id="preview-tiempo">0.0 segundos</strong></p>
+              <p class="hist-detail-line">Duración en zona: <strong id="preview-tiempo">0.0 segundos</strong></p>
               <p class="hist-detail-line">Fecha y hora: <strong id="preview-fecha-hora">--/--/---- - --:--:--</strong></p>
             </div>
             <button class="btn btn-primary btn-block btn-uppercase" type="button" id="btn-ampliar-captura">AMPLIAR CAPTURA</button>
@@ -199,14 +216,14 @@
             <div class="visor-detalle-body">
               <div class="visor-dato">
                 <span class="visor-dato-label">Identificador</span>
-                <span class="visor-dato-valor" id="visor-track-id">Peatón ID #00</span>
+                <span class="visor-dato-valor" id="visor-track-id">Peatón ID 00</span>
               </div>
               <div class="visor-dato">
                 <span class="visor-dato-label">Motivo</span>
                 <span class="visor-dato-valor" id="visor-motivo">--</span>
               </div>
               <div class="visor-dato">
-                <span class="visor-dato-label">Tiempo en cerco</span>
+                <span class="visor-dato-label">Duración en zona</span>
                 <span class="visor-dato-valor" id="visor-tiempo">0.0 segundos</span>
               </div>
               <div class="visor-dato">
@@ -232,9 +249,10 @@
     </div>
   </div>
 
-  <script src="/static/js/common.js?v=4.0"></script>
-  <script src="/static/js/components/alertas_panel.js?v=4.0"></script>
+  <script src="/static/js/common.js?v=4.34"></script>
+  <script src="/static/js/components/guia_contextual.js?v=4.29"></script>
+  <script src="/static/js/components/alertas_panel.js?v=4.27"></script>
   <script src="/static/js/components/calendario_picker.js?v=4.0"></script>
-  <script src="/static/js/historial.js?v=4.0"></script>
+  <script src="/static/js/historial.js?v=4.35"></script>
 </body>
 </html>

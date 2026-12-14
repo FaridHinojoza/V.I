@@ -213,7 +213,16 @@ class TestAppConfig:
     def test_missing_dotenv_uses_safe_defaults_and_validates_jwt(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        for key in ("MONGO_URI", "JWT_SECRET", "JWT_SECRET_KEY", "BCRYPT_ROUNDS"):
+        for key in (
+            "MONGO_URI",
+            "JWT_SECRET",
+            "JWT_SECRET_KEY",
+            "JWT_EXPIRATION_MINUTES",
+            "BCRYPT_ROUNDS",
+            "DEFAULT_USERNAME",
+            "DEFAULT_EMAIL",
+            "SMTP_FROM",
+        ):
             monkeypatch.delenv(key, raising=False)
 
         settings = Settings.from_env(env_path=tmp_path / "nonexistent.env")

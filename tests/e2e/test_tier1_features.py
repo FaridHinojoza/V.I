@@ -582,15 +582,15 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
         "-- MB",
         "Peatones / Alertas",
         "0 / 0",
-        "AJUSTE DE UMBRALES",
-        "Tiempo de permanencia",
+        "CONFIGURACIÓN DE ALERTAS",
+        "Tiempo máximo en la zona",
         "15 s",
         "5 s",
         "300 s",
-        "Trayectoria recurrente",
-        "Baja",
-        "Media",
-        "Alta",
+        "Recorrido repetitivo",
+        "Bajo",
+        "Medio",
+        "Alto",
         "ALERTAS EN TIEMPO REAL",
         "Sin alertas registradas",
         "en la sesión actual.",
@@ -601,7 +601,7 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
     assert any("Iniciar Cámara" in k and "disabled" not in v for k, v in btn_by_text.items())
     assert any("Dibujar Cerco" in k and "disabled" in v for k, v in btn_by_text.items())
     assert any("Limpiar Cerco" in k and "disabled" in v for k, v in btn_by_text.items())
-    assert any("APLICAR UMBRALES" in k.upper() and "disabled" in v for k, v in btn_by_text.items())
+    assert any("APLICAR CAMBIOS" in k.upper() and "disabled" in v for k, v in btn_by_text.items())
 
     ranges = [i for i in insp.inputs if i.get("type", "").lower() == "range"]
     assert len(ranges) >= 2, f"Expected 2 range sliders on /monitoreo, got {ranges}"

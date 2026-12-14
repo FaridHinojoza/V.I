@@ -6,8 +6,9 @@
   <title>Modo Evaluación Experimental — V.I Sistema de Vigilancia Inteligente</title>
   <link rel="stylesheet" href="/static/css/tailwind.generated.css?v=4.8">
   <link rel="stylesheet" href="/static/css/styles.css?v=4.8">
-  <link rel="stylesheet" href="/static/css/evaluacion.css?v=4.8">
-  <link rel="stylesheet" href="/static/css/guia_contextual.css?v=4.9">
+  <link rel="stylesheet" href="/static/css/evaluacion.css?v=4.13">
+  <link rel="stylesheet" href="/static/css/guia_contextual.css?v=4.33">
+  <link rel="stylesheet" href="/static/css/user_menu.css?v=4.17">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
@@ -39,44 +40,47 @@
         aria-pressed="false"
         data-vi-tooltip="Mostrar guía paso a paso"
       >?</button>
-      <button class="btn btn-secondary" type="button" id="logout-button">
-        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        <span>Cerrar Sesión</span>
-      </button>
+      <div class="user-menu" id="user-menu">
+        <button
+          class="btn btn-secondary user-menu-trigger"
+          type="button"
+          id="user-menu-trigger"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="user-menu-dropdown"
+          aria-label="Menú de cuenta de usuario"
+        >
+          <span class="user-menu-avatar" aria-hidden="true">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <span class="user-menu-name" id="header-user-name">Usuario</span>
+          <svg class="user-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="user-menu-dropdown" id="user-menu-dropdown" role="menu" aria-labelledby="user-menu-trigger" hidden>
+          <div class="user-menu-header">
+            <span class="user-menu-caption">Conectado como</span>
+            <span class="user-menu-fullname" id="user-menu-full-name">Usuario</span>
+          </div>
+          <button class="user-menu-item user-menu-logout" type="button" id="logout-button" role="menuitem">
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Cerrar Sesión</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="eval-main" id="main-content" tabindex="-1">
     <h1 class="sr-only">Modo Evaluación Experimental Comparativa con Video MP4</h1>
 
-    <section class="panel eval-upload-bar" aria-label="Selección de video de evaluación">
-      <div class="eval-upload-row">
-        <label class="eval-upload-label" for="eval-nombre-archivo">Archivo de video (.mp4):</label>
-        <input
-          class="text-input eval-file-display"
-          type="text"
-          id="eval-nombre-archivo"
-          value="Ningún archivo seleccionado"
-          aria-readonly="true"
-          readonly
-        >
-        <input type="file" id="eval-input-mp4" accept=".mp4,video/mp4" class="hidden" aria-label="Seleccionar archivo de video MP4">
-        <button class="btn btn-primary" type="button" id="btn-seleccionar-mp4">Seleccionar Video .MP4</button>
-        <span class="badge-pill hidden" id="eval-estado-pill" role="status" aria-live="polite">Video cargado (100 %)</span>
-      </div>
-      <div class="eval-gt-bar" aria-label="Datos de referencia del dataset público">
-        <span class="eval-gt-label">Datos de referencia (Ground Truth):</span>
-        <label class="eval-gt-field" for="gt-positivos">
-          <span>Merodeos reales (Positivos)</span>
-          <input class="text-input eval-gt-input" type="number" id="gt-positivos" min="0" max="10000" step="1" value="0">
-        </label>
-        <label class="eval-gt-field" for="gt-negativos">
-          <span>Peatones normales (Negativos)</span>
-          <input class="text-input eval-gt-input" type="number" id="gt-negativos" min="0" max="10000" step="1" value="0">
-        </label>
-      </div>
+    <div class="eval-toolbar" aria-label="Selección de video de evaluación">
+      <input type="file" id="eval-input-mp4" accept=".mp4,video/mp4" class="hidden" aria-label="Seleccionar archivo de video MP4">
+      <input type="hidden" id="gt-positivos" value="0">
+      <input type="hidden" id="gt-negativos" value="0">
+      <button class="btn btn-primary" type="button" id="btn-seleccionar-mp4">Seleccionar Video .MP4</button>
+      <span class="badge-pill hidden" id="eval-estado-pill" role="status" aria-live="polite">Video cargado (100 %)</span>
       <p class="field-error" id="eval-error" role="alert" aria-live="assertive" hidden></p>
-    </section>
+    </div>
 
     <div class="eval-grid">
       <section class="panel" aria-labelledby="eval-escena-title">
@@ -99,10 +103,27 @@
               aria-describedby="eval-cerco-hint"
             ></canvas>
           </div>
-          <p class="eval-hint" id="eval-cerco-hint" role="status" aria-live="polite">Paso 1: seleccione un video .mp4. Paso 2: trace 4 a 6 vértices. Paso 3: ejecute la comparativa.</p>
-          <div class="eval-actions-row">
-            <button class="btn btn-secondary" type="button" id="btn-limpiar-cerco" disabled data-vi-tooltip-disabled="Disponible tras trazar al menos un vértice sobre el fotograma.">Limpiar Cerco</button>
-            <button class="btn btn-primary" type="button" id="btn-ejecutar-comparativa" disabled data-vi-tooltip-disabled="Cargue un video .mp4 y cierre un cerco de 4 a 6 vértices para habilitar.">Ejecutar Comparativa Dual</button>
+          <p class="eval-hint" id="eval-cerco-hint" role="status" aria-live="polite">Paso 1: seleccione un video .mp4. Paso 2: presione Dibujar Cerco y trace 4 a 6 vértices. Paso 3: ejecute la comparativa.</p>
+          <div class="eval-cerco-toolbar" role="toolbar" aria-label="Controles del cerco virtual de evaluación">
+            <button class="btn btn-secondary" type="button" id="btn-dibujar-cerco" disabled data-vi-tooltip-disabled="Seleccione un video .mp4 para habilitar el trazado del cerco virtual.">
+              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+              <span>Dibujar Cerco</span>
+            </button>
+            <button class="btn btn-secondary" type="button" id="btn-cerrar-cerco" disabled data-vi-tooltip-disabled="Coloque al menos 4 vértices sobre el fotograma para cerrar el cerco.">
+              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+              <span>Cerrar Cerco</span>
+            </button>
+            <button class="btn btn-secondary" type="button" id="btn-editar-cerco" disabled aria-pressed="false" data-vi-tooltip-disabled="Cierre primero el cerco virtual para reajustar sus vértices.">
+              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+              <span>Editar Cerco</span>
+            </button>
+            <button class="btn btn-secondary" type="button" id="btn-limpiar-cerco" disabled data-vi-tooltip-disabled="Disponible cuando exista al menos un vértice o cerco trazado.">
+              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6m4-6v6"/></svg>
+              <span>Limpiar Cerco</span>
+            </button>
+          </div>
+          <div class="eval-run-row">
+            <button class="btn btn-primary btn-block" type="button" id="btn-ejecutar-comparativa" disabled data-vi-tooltip-disabled="Cargue un video .mp4 y cierre un cerco de 4 a 6 vértices para habilitar.">Ejecutar Comparativa Dual</button>
           </div>
         </div>
       </section>
@@ -117,7 +138,7 @@
               <caption class="sr-only">Comparativa de las 8 métricas computacionales entre modo Con Cerco y Escena Completa</caption>
               <thead>
                 <tr>
-                  <th scope="col">Métrica Computacional (8)</th>
+                  <th scope="col">Métrica Computacional (7)</th>
                   <th scope="col">Con Cerco</th>
                   <th scope="col">Escena Completa</th>
                 </tr>
@@ -129,7 +150,6 @@
                 <tr><th scope="row" class="eval-metric-name">Uso de CPU (%)</th><td class="eval-metric-val" id="res-cpu-cerco">--</td><td class="eval-metric-val" id="res-cpu-completa">--</td></tr>
                 <tr><th scope="row" class="eval-metric-name">Consumo de RAM (MB)</th><td class="eval-metric-val" id="res-ram-cerco">--</td><td class="eval-metric-val" id="res-ram-completa">--</td></tr>
                 <tr><th scope="row" class="eval-metric-name">Uso de GPU (%)</th><td class="eval-metric-val" id="res-gpu-cerco">--</td><td class="eval-metric-val" id="res-gpu-completa">--</td></tr>
-                <tr><th scope="row" class="eval-metric-name">Ancho de Banda (KB/s)</th><td class="eval-metric-val" id="res-bw-cerco">--</td><td class="eval-metric-val" id="res-bw-completa">--</td></tr>
                 <tr><th scope="row" class="eval-metric-name">Peatones / Alertas</th><td class="eval-metric-val" id="res-conteo-cerco">--</td><td class="eval-metric-val" id="res-conteo-completa">--</td></tr>
               </tbody>
             </table>
@@ -164,8 +184,8 @@
     </div>
   </main>
 
-  <script src="/static/js/common.js?v=4.7"></script>
-  <script src="/static/js/components/guia_contextual.js?v=4.7"></script>
-  <script src="/static/js/evaluacion.js?v=4.7"></script>
+  <script src="/static/js/common.js?v=4.34"></script>
+  <script src="/static/js/components/guia_contextual.js?v=4.29"></script>
+  <script src="/static/js/evaluacion.js?v=4.34"></script>
 </body>
 </html>

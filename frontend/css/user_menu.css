@@ -1,0 +1,135 @@
+/* Menú desplegable de usuario autenticado en el header (DESIGN.md: hairline-only, sin box-shadow). */
+
+.user-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.user-menu-trigger {
+  gap: 8px;
+  padding: 0 12px;
+  max-width: 220px;
+}
+
+.user-menu-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--rounded-pill);
+  background: var(--canvas);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.user-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.user-menu-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.user-menu-trigger[aria-expanded="true"] {
+  background: var(--canvas);
+  border-color: var(--ink);
+}
+
+.user-menu-trigger[aria-expanded="true"] .user-menu-chevron {
+  transform: rotate(180deg);
+  color: var(--ink);
+}
+
+.user-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1050;
+  min-width: 210px;
+  max-width: 260px;
+  padding: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--ink);
+  border-radius: var(--rounded-md);
+}
+
+.user-menu-dropdown[hidden] {
+  display: none;
+}
+
+.user-menu-header {
+  padding: 8px 10px 9px;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-sm);
+  margin-bottom: 6px;
+}
+
+.user-menu-caption {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.user-menu-fullname {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.user-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--rounded-sm);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.user-menu-item:hover,
+.user-menu-item:focus-visible {
+  background: var(--canvas);
+  outline: none;
+  border-color: var(--hairline-strong);
+}
+
+.user-menu-logout:hover,
+.user-menu-logout:focus-visible {
+  color: var(--error);
+  background: #fdf2f4;
+  border-color: #f3ccd5;
+}
+
+@media (max-width: 640px) {
+  .user-menu-name {
+    max-width: 96px;
+  }
+}

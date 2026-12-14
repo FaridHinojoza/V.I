@@ -27,11 +27,7 @@
       onChange: function () { aplicarFiltros(); }
     })
     : null;
-  var dropdownExportar = VI.byId("exportar-dropdown");
-  var btnExportarMenu = VI.byId("btn-exportar-menu");
-  var menuExportar = VI.byId("menu-exportar");
-  var btnExportarCsv = VI.byId("btn-exportar-csv");
-  var btnExportarJson = VI.byId("btn-exportar-json");
+  var btnExportarExcel = VI.byId("btn-exportar-excel");
   var nodoError = VI.byId("hist-error");
   var badgeTotal = VI.byId("hist-total-badge");
   var estadoVacioTabla = VI.byId("historial-vacio");
@@ -54,6 +50,111 @@
 
   var tabMonitoreo = VI.byId("tab-monitoreo");
   var tabEvaluacion = VI.byId("tab-evaluacion");
+  var btnFiltroFecha = VI.byId("btn-filtro-fecha");
+  var btnAbrirGuia = VI.byId("btn-abrir-guia");
+  var usuarioActual = "";
+  var pasoGuiaHistorial = 0;
+
+  function claveGuiaHistorial(usuario) {
+    return "vi_guia_hist_completada_" + (usuario || "default");
+  }
+
+  function yaCompletoGuiaHistorial(usuario) {
+    try { return window.localStorage.getItem(claveGuiaHistorial(usuario)) === "1"; } catch (e) { return false; }
+  }
+
+  function marcarGuiaHistorialLocal(usuario) {
+    try { window.localStorage.setItem(claveGuiaHistorial(usuario), "1"); } catch (e) { /* ignorado */ }
+  }
+
+  function persistirGuiaCompletada() {
+    if (usuarioActual) { marcarGuiaHistorialLocal(usuarioActual); }
+    var current = VI.getToken();
+    if (!current) { return; }
+    fetch("/api/auth/guia-completada", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + current },
+      keepalive: true
+    }).catch(function () { /* Tolerancia ante desconexión */ });
+  }
+
+  var guiaCtrl = window.VIGuia
+    ? window.VIGuia.crearGuiaContextual("historial", {
+      btnToggle: btnAbrirGuia,
+      onPersistirCompletada: persistirGuiaCompletada
+    })
+    : null;
+
+  function construirPasoGuiaHistorial(indice) {
+    if (indice === 0 && selectMotivo) {
+      return {
+        objetivo: selectMotivo,
+        etiquetaPaso: "Paso 1 de 4",
+        titulo: "Filtre las alertas por motivo",
+        texto: "Seleccione si desea ver todos los eventos, solo alertas por tiempo en zona excedido o por recorrido repetitivo.",
+        accionTexto: "Siguiente",
+        onAccion: function () { mostrarPasoGuiaHistorial(1); }
+      };
+    }
+    if (indice === 1 && btnFiltroFecha) {
+      return {
+        objetivo: btnFiltroFecha,
+        etiquetaPaso: "Paso 2 de 4",
+        titulo: "Filtre por fecha",
+        texto: "Use el calendario para consultar únicamente las alertas registradas en un día específico.",
+        accionTexto: "Siguiente",
+        onAccion: function () { mostrarPasoGuiaHistorial(2); }
+      };
+    }
+    if (indice === 2) {
+      var objetivoTabla = (tablaWrap && !tablaWrap.classList.contains("hidden"))
+        ? tablaWrap
+        : (estadoVacioTabla || tbody);
+      return {
+        objetivo: objetivoTabla,
+        posicion: "dentro-arriba",
+        etiquetaPaso: "Paso 3 de 4",
+        titulo: "Revise y descargue sus capturas",
+        texto: "Haga clic en cualquier fila para ver la fotografía y el detalle a la derecha, o presione Descargar para guardar la imagen.",
+        accionTexto: "Siguiente",
+        onAccion: function () { mostrarPasoGuiaHistorial(3); }
+      };
+    }
+    if (indice === 3 && btnExportarExcel) {
+      return {
+        objetivo: btnExportarExcel,
+        etiquetaPaso: "Paso 4 de 4",
+        titulo: "Exporte su informe en Excel",
+        texto: "Presione Exportar Excel para descargar el historial filtrado en un archivo de Excel listo para revisar.",
+        accionTexto: "Finalizar",
+        onAccion: function () { mostrarPasoGuiaHistorial(4); }
+      };
+    }
+    return null;
+  }
+
+  function mostrarPasoGuiaHistorial(indice) {
+    if (!guiaCtrl) { return; }
+    pasoGuiaHistorial = indice;
+    var paso = construirPasoGuiaHistorial(indice);
+    if (paso) {
+      guiaCtrl.mostrar(paso);
+      return;
+    }
+    guiaCtrl.mostrar(null);
+    guiaCtrl.completar();
+  }
+
+  if (btnAbrirGuia && guiaCtrl) {
+    btnAbrirGuia.addEventListener("click", function () {
+      if (!guiaCtrl.estaActiva()) {
+        pasoGuiaHistorial = 0;
+        guiaCtrl.alternarManual(construirPasoGuiaHistorial(0));
+        return;
+      }
+      guiaCtrl.alternarManual(construirPasoGuiaHistorial(pasoGuiaHistorial));
+    });
+  }
 
   function goToLogin() {
     VI.clearToken();
@@ -73,8 +174,24 @@
     return;
   }
 
-  fetch("/api/auth/verificar", { headers: { "Authorization": "Bearer " + token } })
-    .then(function (res) { if (!res.ok) { goToLogin(); } })
+  fetch("/api/auth/verificar", {
+    headers: { "Authorization": "Bearer " + token },
+    cache: "no-store"
+  })
+    .then(function (res) {
+      if (!res.ok) { goToLogin(); return null; }
+      return res.json().catch(function () { return null; });
+    })
+    .then(function (data) {
+      if (data && data.usuario) {
+        usuarioActual = data.usuario;
+        if (VI.setHeaderUser) { VI.setHeaderUser(data.usuario); }
+      }
+      if (data && guiaCtrl && (data.mostrar_guia === true || !yaCompletoGuiaHistorial(data.usuario))) {
+        mostrarPasoGuiaHistorial(0);
+        guiaCtrl.habilitarAutomatica(data.usuario);
+      }
+    })
     .catch(function () { /* Intermitencia tolerada */ });
 
   var visorCtrl = window.VIAlertas.crearControladorAlertas({
@@ -127,8 +244,86 @@
     };
   }
 
-  function formatearIdCorto(trackId) {
-    return "ID #" + dosDigitos(trackId);
+  function crearIconoDescarga() {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "ui-icon-sm");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    var p1 = document.createElementNS(ns, "path");
+    p1.setAttribute("d", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4");
+    var poly = document.createElementNS(ns, "polyline");
+    poly.setAttribute("points", "7 10 12 15 17 10");
+    var line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", "12"); line.setAttribute("y1", "15");
+    line.setAttribute("x2", "12"); line.setAttribute("y2", "3");
+    svg.appendChild(p1);
+    svg.appendChild(poly);
+    svg.appendChild(line);
+    return svg;
+  }
+
+  function dispararDescargaJpg(dataUri, nombreArchivo) {
+    var enlace = document.createElement("a");
+    enlace.href = dataUri;
+    enlace.download = nombreArchivo || "alerta_evidencia.jpg";
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    if (window.VI && window.VI.showToast) {
+      window.VI.showToast("Captura descargada correctamente.");
+    }
+  }
+
+  function descargarCapturaAlerta(alerta, btnEl) {
+    if (!alerta) { return; }
+    var fh = formatearFechaHoraLocal(alerta);
+    var fechaGuion = (alerta.fecha || fh.tabla.split(" ")[0] || "evento").replace(/\//g, "-");
+    var nombre = alerta.nombre_archivo || ("alerta_id" + dosDigitos(alerta.track_id) + "_" + fechaGuion + ".jpg");
+
+    if (alerta.captura_jpg) {
+      dispararDescargaJpg(alerta.captura_jpg, nombre);
+      return;
+    }
+    if (!alerta.id) {
+      mostrarError("No se encontró la imagen de captura para esta alerta.");
+      return;
+    }
+
+    if (btnEl) { btnEl.disabled = true; }
+    fetch("/api/alertas/" + encodeURIComponent(alerta.id), {
+      headers: { "Authorization": "Bearer " + token }
+    })
+      .then(function (res) {
+        if (!res.ok) { throw new Error("No se pudo obtener la captura."); }
+        return res.json();
+      })
+      .then(function (detalle) {
+        if (!detalle || !detalle.captura_jpg) {
+          throw new Error("La alerta no contiene imagen disponible.");
+        }
+        alerta.captura_jpg = detalle.captura_jpg;
+        dispararDescargaJpg(detalle.captura_jpg, detalle.nombre_archivo || nombre);
+      })
+      .catch(function (err) {
+        mostrarError(err.message || "Error al descargar la captura.");
+      })
+      .then(function () {
+        if (btnEl) { btnEl.disabled = false; }
+      });
+  }
+
+  function formatearIdTabla(trackId) {
+    return dosDigitos(trackId);
+  }
+
+  function formatearIdDetalle(trackId) {
+    return "ID " + dosDigitos(trackId);
   }
 
   function mostrarError(msg) {
@@ -159,8 +354,12 @@
 
     var fh = formatearFechaHoraLocal(alerta);
     if (previewImg) { previewImg.src = alerta.captura_jpg || ""; }
-    if (previewTrackId) { previewTrackId.textContent = "Peatón " + formatearIdCorto(alerta.track_id); }
-    if (previewMotivo) { previewMotivo.textContent = alerta.motivo_alerta || "Merodeo confirmado"; }
+    if (previewTrackId) { previewTrackId.textContent = "Peatón " + formatearIdDetalle(alerta.track_id); }
+    if (previewMotivo) {
+      previewMotivo.textContent = (window.VI && window.VI.etiquetaMotivoAlerta)
+        ? window.VI.etiquetaMotivoAlerta(alerta.motivo_alerta)
+        : (alerta.motivo_alerta || "Alerta detectada");
+    }
     if (previewTiempo) {
       previewTiempo.textContent = Number(alerta.tiempo_estancia_seg || 0).toFixed(1) + " segundos";
     }
@@ -243,29 +442,34 @@
 
     var tdId = document.createElement("td");
     tdId.className = "hist-cell-mono";
-    tdId.textContent = formatearIdCorto(alerta.track_id);
+    tdId.textContent = formatearIdTabla(alerta.track_id);
 
     var tdMotivo = document.createElement("td");
-    tdMotivo.textContent = alerta.motivo_alerta || "Merodeo confirmado";
+    tdMotivo.textContent = (window.VI && window.VI.etiquetaMotivoAlerta)
+      ? window.VI.etiquetaMotivoAlerta(alerta.motivo_alerta)
+      : (alerta.motivo_alerta || "Alerta detectada");
 
     var tdEstancia = document.createElement("td");
     tdEstancia.className = "hist-cell-mono";
     tdEstancia.textContent = Number(alerta.tiempo_estancia_seg || 0).toFixed(1) + " s";
 
     var tdEvidencia = document.createElement("td");
-    var btnVer = document.createElement("button");
-    btnVer.type = "button";
-    btnVer.className = "btn btn-secondary hist-btn-ver";
-    btnVer.textContent = "Ver Captura";
-    btnVer.setAttribute(
+    var btnDescargar = document.createElement("button");
+    btnDescargar.type = "button";
+    btnDescargar.className = "btn btn-secondary hist-btn-ver";
+    btnDescargar.appendChild(crearIconoDescarga());
+    var spanDescargar = document.createElement("span");
+    spanDescargar.textContent = "Descargar";
+    btnDescargar.appendChild(spanDescargar);
+    btnDescargar.setAttribute(
       "aria-label",
-      "Ver captura de Peatón " + formatearIdCorto(alerta.track_id) + " del " + fh.tabla
+      "Descargar captura de Peatón " + formatearIdDetalle(alerta.track_id) + " del " + fh.tabla
     );
-    btnVer.addEventListener("click", function (ev) {
+    btnDescargar.addEventListener("click", function (ev) {
       ev.stopPropagation();
-      seleccionarAlerta(alerta, tr);
+      descargarCapturaAlerta(alerta, btnDescargar);
     });
-    tdEvidencia.appendChild(btnVer);
+    tdEvidencia.appendChild(btnDescargar);
 
     tr.addEventListener("click", function () { seleccionarAlerta(alerta, tr); });
     tr.addEventListener("keydown", function (ev) {
@@ -302,24 +506,6 @@
     renderizarControlesPaginacion(total, inicio, fin);
   }
 
-  function cerrarMenuExportar(devolverFoco) {
-    if (!menuExportar || !btnExportarMenu) { return; }
-    menuExportar.classList.add("hidden");
-    btnExportarMenu.setAttribute("aria-expanded", "false");
-    if (devolverFoco) { btnExportarMenu.focus(); }
-  }
-
-  function alternarMenuExportar() {
-    if (!menuExportar || !btnExportarMenu || btnExportarMenu.disabled) { return; }
-    var abierto = !menuExportar.classList.contains("hidden");
-    if (abierto) {
-      cerrarMenuExportar(false);
-    } else {
-      menuExportar.classList.remove("hidden");
-      btnExportarMenu.setAttribute("aria-expanded", "true");
-    }
-  }
-
   function renderizarTabla(alertas) {
     alertasCargadas = Array.isArray(alertas) ? alertas : [];
     paginaActual = 1;
@@ -335,18 +521,11 @@
       if (estadoVacioTabla) { estadoVacioTabla.classList.remove("hidden"); }
       if (tablaWrap) { tablaWrap.classList.add("hidden"); }
       if (navPaginacion) { navPaginacion.classList.add("hidden"); }
-      cerrarMenuExportar(false);
-      if (btnExportarMenu) {
-        btnExportarMenu.disabled = true;
-      }
-      if (btnExportarCsv) { btnExportarCsv.disabled = true; }
-      if (btnExportarJson) { btnExportarJson.disabled = true; }
+      if (btnExportarExcel) { btnExportarExcel.disabled = true; }
       return;
     }
 
-    if (btnExportarMenu) { btnExportarMenu.disabled = false; }
-    if (btnExportarCsv) { btnExportarCsv.disabled = false; }
-    if (btnExportarJson) { btnExportarJson.disabled = false; }
+    if (btnExportarExcel) { btnExportarExcel.disabled = false; }
 
     if (estadoVacioTabla) { estadoVacioTabla.classList.add("hidden"); }
     if (tablaWrap) { tablaWrap.classList.remove("hidden"); }
@@ -401,26 +580,24 @@
       });
   }
 
-  function exportarReporte(formato) {
+  function exportarReporteExcel() {
     mostrarError("");
-    cerrarMenuExportar(false);
-    var fmt = formato === "csv" ? "csv" : "json";
-    if (btnExportarMenu) {
-      btnExportarMenu.setAttribute("aria-busy", "true");
-      btnExportarMenu.disabled = true;
+    if (btnExportarExcel) {
+      btnExportarExcel.setAttribute("aria-busy", "true");
+      btnExportarExcel.disabled = true;
     }
     var motivo = selectMotivo ? selectMotivo.value : "";
-    var url = "/api/reportes/exportar?formato=" + fmt + (motivo ? ("&motivo=" + encodeURIComponent(motivo)) : "");
+    var url = "/api/reportes/exportar?formato=xlsx" + (motivo ? ("&motivo=" + encodeURIComponent(motivo)) : "");
 
     fetch(url, { headers: { "Authorization": "Bearer " + token } })
       .then(function (res) {
         if (res.status === 401) { goToLogin(); throw new Error("Sesión expirada."); }
         if (!res.ok) {
-          throw new Error("No se pudo exportar el reporte ." + fmt + ". Verifique su conexión e intente nuevamente.");
+          throw new Error("No se pudo exportar el reporte en Excel. Verifique su conexión e intente nuevamente.");
         }
         var disp = res.headers.get("Content-Disposition") || "";
         var match = /filename="([^"]+)"/i.exec(disp);
-        var filename = match ? match[1] : ("reporte_vi." + fmt);
+        var filename = match ? match[1] : "reporte_vi.xlsx";
         return res.blob().then(function (blob) { return { blob: blob, filename: filename }; });
       })
       .then(function (archivo) {
@@ -432,14 +609,17 @@
         enlace.click();
         document.body.removeChild(enlace);
         setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1000);
+        if (window.VI && window.VI.showToast) {
+          window.VI.showToast("Reporte Excel descargado correctamente.");
+        }
       })
       .catch(function (err) {
-        mostrarError(err.message || ("Error al descargar el reporte ." + fmt + ". Intente nuevamente."));
+        mostrarError(err.message || "Error al descargar el reporte en Excel. Intente nuevamente.");
       })
       .then(function () {
-        if (btnExportarMenu) {
-          btnExportarMenu.removeAttribute("aria-busy");
-          btnExportarMenu.disabled = alertasCargadas.length === 0;
+        if (btnExportarExcel) {
+          btnExportarExcel.removeAttribute("aria-busy");
+          btnExportarExcel.disabled = alertasCargadas.length === 0;
         }
       });
   }
@@ -473,38 +653,7 @@
       }
     });
   }
-  if (btnExportarMenu) {
-    btnExportarMenu.addEventListener("click", function (ev) {
-      ev.stopPropagation();
-      alternarMenuExportar();
-    });
-    btnExportarMenu.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowDown" && menuExportar && menuExportar.classList.contains("hidden")) {
-        ev.preventDefault();
-        alternarMenuExportar();
-        if (btnExportarCsv) { btnExportarCsv.focus(); }
-      }
-    });
-  }
-  if (menuExportar) {
-    menuExportar.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        cerrarMenuExportar(true);
-      } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-        ev.preventDefault();
-        var siguiente = document.activeElement === btnExportarCsv ? btnExportarJson : btnExportarCsv;
-        if (siguiente) { siguiente.focus(); }
-      }
-    });
-  }
-  document.addEventListener("click", function (ev) {
-    if (dropdownExportar && !dropdownExportar.contains(ev.target)) {
-      cerrarMenuExportar(false);
-    }
-  });
-  if (btnExportarCsv) { btnExportarCsv.addEventListener("click", function () { exportarReporte("csv"); }); }
-  if (btnExportarJson) { btnExportarJson.addEventListener("click", function () { exportarReporte("json"); }); }
+  if (btnExportarExcel) { btnExportarExcel.addEventListener("click", exportarReporteExcel); }
   if (btnAmpliar) {
     btnAmpliar.addEventListener("click", function () {
       if (alertaSeleccionada) { visorCtrl.abrirVisor(alertaSeleccionada); }

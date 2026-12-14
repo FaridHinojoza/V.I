@@ -366,7 +366,7 @@ class CapturadorRTSP:
                     except Exception:
                         pass
                 raise ConnectionError(
-                    f"No se pudo conectar con la cámara ({self._url_enmascarada}). "
+                    "No se pudo conectar con la cámara. "
                     "Verifique IP, puerto, credenciales y que esté en la misma red."
                 )
 
@@ -377,8 +377,8 @@ class CapturadorRTSP:
                 except Exception:
                     pass
                 raise ConnectionError(
-                    f"La cámara ({self._url_enmascarada}) aceptó el enlace pero no entregó video. "
-                    "Verifique el canal RTSP (ej. /Streaming/Channels/101) y las credenciales."
+                    "La cámara aceptó el enlace pero no entregó video. "
+                    "Verifique el canal RTSP y las credenciales."
                 )
 
             alto, ancho = int(frame.shape[0]), int(frame.shape[1])

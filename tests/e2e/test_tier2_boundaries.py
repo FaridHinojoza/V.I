@@ -799,7 +799,7 @@ def test_t2_f7_html_initial_states_bounds_and_no_login_logout_leak(
     assert any("Iniciar Cámara" in k and "disabled" not in v for k, v in btn_map.items())
     assert any("Dibujar Cerco" in k and "disabled" in v for k, v in btn_map.items())
     assert any("Limpiar Cerco" in k and "disabled" in v for k, v in btn_map.items())
-    assert any("APLICAR UMBRALES" in k.upper() and "disabled" in v for k, v in btn_map.items())
+    assert any("APLICAR CAMBIOS" in k.upper() and "disabled" in v for k, v in btn_map.items())
 
 
 def test_t2_f7_security_headers_on_html_and_static_assets(

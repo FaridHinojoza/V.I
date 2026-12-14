@@ -233,13 +233,18 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert ".json" in res_json.headers["content-disposition"]
     paquete = json.loads(res_json.text)
     assert paquete["usuario"] == "vi"
-    assert paquete["filtro_motivo"] == "Trayectoria recurrente"
+    assert paquete["filtro_motivo"] == "Recorrido repetitivo"
     assert paquete["resumen"]["total_alertas"] == 1
     assert paquete["resumen"]["total_evaluaciones"] == 1
-    assert paquete["alertas"][0]["track_id"] == 4
-    assert "captura_jpg" not in paquete["alertas"][0]
+    alerta_exp = paquete["alertas"][0]
+    assert alerta_exp["motivo_alerta"] == "Recorrido repetitivo"
+    assert "duracion_en_zona_segundos" in alerta_exp
+    for campo_oculto in ("id", "usuario_id", "track_id", "fecha_evento", "captura_jpg"):
+        assert campo_oculto not in alerta_exp
+    assert "id" not in paquete["evaluaciones"][0]
+    assert "usuario_id" not in paquete["evaluaciones"][0]
 
-    # 5. Exportación CSV completa para usuario 1 (2 alertas propias, sin alerta track 9 de u2)
+    # 5. Exportación CSV completa para usuario 1 (2 alertas propias, sin alerta de u2)
     res_csv = client.get(
         "/api/reportes/exportar?formato=csv",
         headers={"Authorization": f"Bearer {t1}"},
@@ -247,11 +252,25 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert res_csv.status_code == 200
     assert "text/csv" in res_csv.headers["content-type"]
     assert ".csv" in res_csv.headers["content-disposition"]
-    assert "Trayectoria recurrente" in res_csv.text
-    assert "Exceso de tiempo de permanencia" in res_csv.text
-    assert ",9," not in res_csv.text
+    assert "Recorrido repetitivo" in res_csv.text
+    assert "Tiempo en zona excedido" in res_csv.text
+    primera_linea_csv = res_csv.text.lstrip("\ufeff").splitlines()[0]
+    assert "track_id" not in primera_linea_csv
+    assert not primera_linea_csv.startswith("id,")
+    assert "Duración en zona (segundos)" in primera_linea_csv
+    assert "id09" not in res_csv.text
 
-    # 6. Aislamiento multiusuario: usuario 2 exporta solo su alerta (track 9) y 0 evaluaciones
+    # 6. Exportación Excel (.xlsx) formateado para usuario 1
+    res_xlsx = client.get(
+        "/api/reportes/exportar?formato=xlsx",
+        headers={"Authorization": f"Bearer {t1}"},
+    )
+    assert res_xlsx.status_code == 200
+    assert "spreadsheetml.sheet" in res_xlsx.headers["content-type"]
+    assert ".xlsx" in res_xlsx.headers["content-disposition"]
+    assert res_xlsx.content.startswith(b"PK")
+
+    # 7. Aislamiento multiusuario: usuario 2 exporta solo su alerta y omite evaluaciones al no tener
     res_u2 = client.get(
         "/api/reportes/exportar?formato=json",
         headers={"Authorization": f"Bearer {t2}"},
@@ -259,8 +278,9 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert res_u2.status_code == 200
     paq_u2 = json.loads(res_u2.text)
     assert paq_u2["resumen"]["total_alertas"] == 1
-    assert paq_u2["resumen"]["total_evaluaciones"] == 0
-    assert paq_u2["alertas"][0]["track_id"] == 9
+    assert "evaluaciones" not in paq_u2
+    assert "total_evaluaciones" not in paq_u2["resumen"]
+    assert paq_u2["alertas"][0]["motivo_alerta"] == "Tiempo en zona excedido"
 
 
 def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
@@ -283,10 +303,8 @@ def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
     assert "Filtrar por motivo:" in html
     assert 'id="filtro-fecha"' in html
     assert 'id="btn-limpiar-filtros"' in html
-    assert "Exportar CSV" in html
-    assert "Exportar JSON" in html
-    assert 'id="btn-exportar-csv"' in html
-    assert 'id="btn-exportar-json"' in html
+    assert "Exportar Excel" in html
+    assert 'id="btn-exportar-excel"' in html
     assert "HISTORIAL DE ALERTAS DE MERODEO" in html
     assert "EVIDENCIA FOTOGRÁFICA" in html
     assert "Ninguna alerta seleccionada" in html
@@ -300,3 +318,57 @@ def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
     assert 'id="tab-historial"' in eval_html
     assert 'id="tab-monitoreo"' in html
     assert 'id="tab-evaluacion"' in html
+
+
+def test_us10_generador_xlsx_ooxml_valido_escape_y_vacio() -> None:
+    """Valida que generar_excel_alertas produzca OOXML válido con escape XML y soporte lista vacía."""
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    from backend.app.application.generador_xlsx import generar_excel_alertas
+
+    for paquete, texto_esperado in [
+        (
+            {
+                "usuario": "vi_test<&>",
+                "fecha_exportacion": "2026-12-14 00:00:00",
+                "filtro_motivo": "Todos los eventos",
+                "alertas": [],
+            },
+            "Sin alertas registradas",
+        ),
+        (
+            {
+                "usuario": "vi",
+                "fecha_exportacion": "2026-12-14 00:00:00",
+                "filtro_motivo": "Tiempo en zona excedido",
+                "alertas": [
+                    {
+                        "fecha": "14/12/2026",
+                        "hora": "00:01:02",
+                        "motivo_alerta": "Tiempo <excedido> & alerta",
+                        "duracion_en_zona_segundos": 18.5,
+                        "nombre_archivo": "alerta_20261214.jpg",
+                    }
+                ],
+            },
+            "alerta_20261214.jpg",
+        ),
+    ]:
+        data = generar_excel_alertas(paquete)
+        with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
+            nombres = set(zf.namelist())
+            assert {
+                "[Content_Types].xml",
+                "_rels/.rels",
+                "xl/workbook.xml",
+                "xl/_rels/workbook.xml.rels",
+                "xl/styles.xml",
+                "xl/worksheets/sheet1.xml",
+            }.issubset(nombres)
+            for xml_name in nombres:
+                ET.fromstring(zf.read(xml_name))
+            sheet_txt = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            assert texto_esperado in sheet_txt
+
