@@ -318,7 +318,6 @@ def test_us09_vista_evaluacion_y_wireframes_figuras_11_a_13() -> None:
         "Uso de CPU (%)",
         "Consumo de RAM (MB)",
         "Uso de GPU (%)",
-        "Ancho de Banda (KB/s)",
         "Peatones / Alertas",
         "Precisión",
         "Sensibilidad (Recall)",

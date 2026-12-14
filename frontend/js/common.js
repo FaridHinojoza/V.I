@@ -74,15 +74,40 @@
     } catch (e) { /* ignorado */ }
   }
 
+  function clearEvaluacionDraft() {
+    try {
+      if (!window.indexedDB) { return; }
+      var req = window.indexedDB.open("vi_evaluacion_state", 1);
+      req.onupgradeneeded = function (ev) {
+        var db = ev.target.result;
+        if (!db.objectStoreNames.contains("estado")) {
+          db.createObjectStore("estado");
+        }
+      };
+      req.onsuccess = function (ev) {
+        var db = ev.target.result;
+        try {
+          if (db.objectStoreNames.contains("estado")) {
+            var tx = db.transaction("estado", "readwrite");
+            tx.objectStore("estado").delete("activo");
+          }
+        } catch (err) { /* ignorado */ }
+        db.close();
+      };
+    } catch (e) { /* ignorado */ }
+  }
+
   function getToken() {
     try { return window.sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
   }
   function setToken(token) {
     clearGuideSessionFlags();
+    clearEvaluacionDraft();
     try { window.sessionStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignorado */ }
   }
   function clearToken() {
     clearGuideSessionFlags();
+    clearEvaluacionDraft();
     try { window.sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignorado */ }
   }
 

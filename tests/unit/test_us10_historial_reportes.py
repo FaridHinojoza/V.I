@@ -260,7 +260,17 @@ def test_us10_cp08_filtrado_alertas_y_exportacion_json_csv_aislada() -> None:
     assert "Duración en zona (segundos)" in primera_linea_csv
     assert "id09" not in res_csv.text
 
-    # 6. Aislamiento multiusuario: usuario 2 exporta solo su alerta y omite evaluaciones al no tener
+    # 6. Exportación Excel (.xlsx) formateado para usuario 1
+    res_xlsx = client.get(
+        "/api/reportes/exportar?formato=xlsx",
+        headers={"Authorization": f"Bearer {t1}"},
+    )
+    assert res_xlsx.status_code == 200
+    assert "spreadsheetml.sheet" in res_xlsx.headers["content-type"]
+    assert ".xlsx" in res_xlsx.headers["content-disposition"]
+    assert res_xlsx.content.startswith(b"PK")
+
+    # 7. Aislamiento multiusuario: usuario 2 exporta solo su alerta y omite evaluaciones al no tener
     res_u2 = client.get(
         "/api/reportes/exportar?formato=json",
         headers={"Authorization": f"Bearer {t2}"},

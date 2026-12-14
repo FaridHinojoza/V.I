@@ -9,6 +9,7 @@
   var navegandoInternamente = false;
   var archivoMp4 = null;
   var imagenBase = null;
+  var imagenBaseDataUrl = "";
   var imagenResultado = null;
   var vertices = [];
   var modoCerco = "INACTIVO"; // "INACTIVO" | "DIBUJANDO" | "CERRADO" | "EDITANDO"
@@ -16,6 +17,7 @@
   var evaluando = false;
   var ultimaEvaluacion = null;
   var usuarioActual = "";
+  var estadoRestaurado = false;
 
   var inputMp4 = VI.byId("eval-input-mp4");
   var campoNombre = VI.byId("eval-nombre-archivo");
@@ -86,6 +88,112 @@
     }).catch(function () { /* Tolerancia ante desconexión */ });
   }
 
+  function abrirDbEstado(cb) {
+    if (!window.indexedDB) { return; }
+    try {
+      var req = window.indexedDB.open("vi_evaluacion_state", 1);
+      req.onupgradeneeded = function (ev) {
+        var db = ev.target.result;
+        if (!db.objectStoreNames.contains("estado")) {
+          db.createObjectStore("estado");
+        }
+      };
+      req.onsuccess = function (ev) { cb(ev.target.result); };
+    } catch (e) { /* almacenamiento local no disponible */ }
+  }
+
+  function guardarEstadoEvaluacion() {
+    if (!archivoMp4 || !imagenBaseDataUrl) { return; }
+    abrirDbEstado(function (db) {
+      try {
+        var tx = db.transaction("estado", "readwrite");
+        tx.objectStore("estado").put({
+          usuario: usuarioActual || "",
+          archivoMp4: archivoMp4,
+          nombreArchivo: archivoMp4.name || "video.mp4",
+          imagenBaseDataUrl: imagenBaseDataUrl,
+          videoWidth: canvas ? canvas.width : 640,
+          videoHeight: canvas ? canvas.height : 400,
+          vertices: vertices.slice(),
+          modoCerco: modoCerco === "EDITANDO" ? "CERRADO" : modoCerco,
+          ultimaEvaluacion: ultimaEvaluacion || null
+        }, "activo");
+      } catch (e) { /* ignorado */ }
+      db.close();
+    });
+  }
+
+  function restaurarEstadoEvaluacion(usuario) {
+    if (estadoRestaurado || archivoMp4) { return; }
+    estadoRestaurado = true;
+    abrirDbEstado(function (db) {
+      try {
+        var tx = db.transaction("estado", "readonly");
+        var getReq = tx.objectStore("estado").get("activo");
+        getReq.onsuccess = function () {
+          var saved = getReq.result;
+          db.close();
+          if (!saved || !saved.archivoMp4 || !saved.imagenBaseDataUrl) { return; }
+          if (saved.usuario && usuario && saved.usuario !== usuario) { return; }
+
+          var fileRestaurado = saved.archivoMp4;
+          if (!fileRestaurado.name && saved.nombreArchivo) {
+            try {
+              fileRestaurado = new File([fileRestaurado], saved.nombreArchivo, { type: "video/mp4" });
+            } catch (err) {
+              fileRestaurado.name = saved.nombreArchivo;
+            }
+          }
+
+          var img = new Image();
+          img.onload = function () {
+            archivoMp4 = fileRestaurado;
+            imagenBase = img;
+            imagenBaseDataUrl = saved.imagenBaseDataUrl;
+            imagenResultado = null;
+            vertices = Array.isArray(saved.vertices) ? saved.vertices : [];
+            modoCerco = saved.modoCerco || "INACTIVO";
+            arrastrandoIdx = null;
+
+            if (canvas) {
+              canvas.width = saved.videoWidth || img.naturalWidth || 640;
+              canvas.height = saved.videoHeight || img.naturalHeight || 400;
+            }
+            if (placeholder) { placeholder.classList.add("hidden"); }
+            if (campoNombre) { campoNombre.value = fileRestaurado.name || saved.nombreArchivo || ""; }
+            if (btnSeleccionar) {
+              btnSeleccionar.textContent = "Cambiar Video .MP4";
+              btnSeleccionar.className = "btn btn-secondary";
+            }
+            if (pillEstado) {
+              pillEstado.textContent = "Video cargado (100 %)";
+              pillEstado.className = "badge-pill";
+            }
+            if (saved.ultimaEvaluacion) {
+              poblarResultados(saved.ultimaEvaluacion, true);
+            } else {
+              reiniciarTablaMetricas();
+              if (cercoEstaCerrado()) {
+                var areaPct = calcularAreaShoelace(vertices);
+                setCelda("res-area-cerco", areaPct.toFixed(1) + " %");
+                if (hintCerco) {
+                  hintCerco.textContent = "Cerco restaurado (" + vertices.length + " vértices, " + areaPct.toFixed(1) + " %). Listo para ejecutar comparativa dual.";
+                }
+              } else if (hintCerco) {
+                hintCerco.textContent = modoCerco === "DIBUJANDO"
+                  ? "Continúe marcando entre 4 y 6 vértices sobre el fotograma."
+                  : "Video restaurado. Presione Dibujar Cerco para trazar de 4 a 6 vértices.";
+              }
+            }
+            actualizarControles();
+            renderizarEscena();
+          };
+          img.src = saved.imagenBaseDataUrl;
+        };
+      } catch (e) { db.close(); }
+    });
+  }
+
   fetch("/api/auth/verificar", {
     headers: { "Authorization": "Bearer " + token },
     cache: "no-store"
@@ -98,6 +206,7 @@
       if (data && data.usuario) {
         usuarioActual = data.usuario;
         if (VI.setHeaderUser) { VI.setHeaderUser(data.usuario); }
+        restaurarEstadoEvaluacion(data.usuario);
       }
       if (data && guiaCtrl && (data.mostrar_guia === true || !yaCompletoGuiaEvaluacion(data.usuario))) {
         guiaCtrl.habilitarAutomatica(data.usuario);
@@ -355,6 +464,7 @@
     }
     actualizarControles();
     renderizarEscena();
+    guardarEstadoEvaluacion();
   }
 
   function cerrarCercoEvaluacion() {
@@ -371,6 +481,7 @@
     }
     actualizarControles();
     renderizarEscena();
+    guardarEstadoEvaluacion();
   }
 
   function alternarEdicionCerco() {
@@ -393,6 +504,7 @@
     }
     actualizarControles();
     renderizarEscena();
+    guardarEstadoEvaluacion();
   }
 
   function limpiarCerco() {
@@ -411,6 +523,7 @@
     }
     actualizarControles();
     renderizarEscena();
+    guardarEstadoEvaluacion();
   }
 
   function cargarPrimerFotogramaMp4(file) {
@@ -435,11 +548,13 @@
       snap.height = vh;
       snap.getContext("2d").drawImage(videoTemp, 0, 0, vw, vh);
 
+      var frameDataUrl = snap.toDataURL("image/jpeg", 0.9);
       var img = new Image();
       img.onload = function () {
         URL.revokeObjectURL(blobUrl);
         archivoMp4 = file;
         imagenBase = img;
+        imagenBaseDataUrl = frameDataUrl;
         imagenResultado = null;
         ultimaEvaluacion = null;
         vertices = [];
@@ -466,8 +581,9 @@
         }
         actualizarControles();
         renderizarEscena();
+        guardarEstadoEvaluacion();
       };
-      img.src = snap.toDataURL("image/jpeg", 0.9);
+      img.src = frameDataUrl;
     }, { once: true });
 
     videoTemp.addEventListener("error", function () {
@@ -476,7 +592,7 @@
     }, { once: true });
   }
 
-  function poblarResultados(data) {
+  function poblarResultados(data, desdeRestauracion) {
     ultimaEvaluacion = data;
     setCelda("res-fps-cerco", Number(data.fps_con_cerco).toFixed(1) + " FPS");
     setCelda("res-fps-completa", Number(data.fps_escena_completa).toFixed(1) + " FPS");
@@ -519,6 +635,7 @@
       };
       imgRes.src = data.preview_anotado_jpg;
     }
+    if (!desdeRestauracion) { guardarEstadoEvaluacion(); }
   }
 
   function ejecutarComparativaDual() {
@@ -655,6 +772,7 @@
       }
       actualizarControles();
       renderizarEscena();
+      guardarEstadoEvaluacion();
     });
 
     canvas.addEventListener("pointerdown", function (ev) {
@@ -683,6 +801,7 @@
       arrastrandoIdx = null;
       actualizarControles();
       renderizarEscena();
+      guardarEstadoEvaluacion();
     }
 
     canvas.addEventListener("pointerup", finalizarArrastreVertice);
@@ -700,6 +819,7 @@
         }
         actualizarControles();
         renderizarEscena();
+        guardarEstadoEvaluacion();
       } else if (ev.key === "Enter" && vertices.length >= 4) {
         ev.preventDefault();
         cerrarCercoEvaluacion();

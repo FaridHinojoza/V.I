@@ -107,31 +107,15 @@
           <button class="btn btn-secondary hidden" type="button" id="btn-limpiar-filtros">Limpiar filtros</button>
         </div>
         <div class="hist-export-actions">
-          <div class="hist-export-dropdown" id="exportar-dropdown">
-            <button
-              class="btn btn-primary"
-              type="button"
-              id="btn-exportar-menu"
-              data-vi-tooltip-disabled="No existen alertas registradas para exportar."
-              aria-haspopup="menu"
-              aria-expanded="false"
-              aria-controls="menu-exportar"
-            >
-              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Exportar</span>
-              <svg class="ui-icon-sm hist-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="hist-export-menu hidden" id="menu-exportar" role="menu" aria-labelledby="btn-exportar-menu">
-              <button class="hist-export-item" type="button" id="btn-exportar-csv" role="menuitem">
-                <span>Exportar CSV</span>
-                <span class="hist-export-ext">.csv</span>
-              </button>
-              <button class="hist-export-item" type="button" id="btn-exportar-json" role="menuitem">
-                <span>Exportar JSON</span>
-                <span class="hist-export-ext">.json</span>
-              </button>
-            </div>
-          </div>
+          <button
+            class="btn btn-primary"
+            type="button"
+            id="btn-exportar-excel"
+            data-vi-tooltip-disabled="No existen alertas registradas para exportar."
+          >
+            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Exportar Excel</span>
+          </button>
         </div>
       </div>
       <p class="field-error" id="hist-error" role="alert" aria-live="assertive" hidden></p>
@@ -265,10 +249,10 @@
     </div>
   </div>
 
-  <script src="/static/js/common.js?v=4.28"></script>
+  <script src="/static/js/common.js?v=4.34"></script>
   <script src="/static/js/components/guia_contextual.js?v=4.29"></script>
   <script src="/static/js/components/alertas_panel.js?v=4.27"></script>
   <script src="/static/js/components/calendario_picker.js?v=4.0"></script>
-  <script src="/static/js/historial.js?v=4.32"></script>
+  <script src="/static/js/historial.js?v=4.35"></script>
 </body>
 </html>
