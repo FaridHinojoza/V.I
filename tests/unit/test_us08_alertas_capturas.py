@@ -400,7 +400,7 @@ def test_us08_frontend_wireframes_tarjetas_y_modal_visor() -> None:
     assert '<span class="visor-dato-label">Identificador</span>' in html
     assert "Identificador (ByteTrack)" not in html
     assert "Motivo" in html
-    assert "Tiempo en cerco" in html
+    assert "Duración en zona" in html
     assert "Fecha" in html
     assert "Hora" in html
     assert "Archivo" in html

@@ -303,10 +303,8 @@ def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
     assert "Filtrar por motivo:" in html
     assert 'id="filtro-fecha"' in html
     assert 'id="btn-limpiar-filtros"' in html
-    assert "Exportar CSV" in html
-    assert "Exportar JSON" in html
-    assert 'id="btn-exportar-csv"' in html
-    assert 'id="btn-exportar-json"' in html
+    assert "Exportar Excel" in html
+    assert 'id="btn-exportar-excel"' in html
     assert "HISTORIAL DE ALERTAS DE MERODEO" in html
     assert "EVIDENCIA FOTOGRÁFICA" in html
     assert "Ninguna alerta seleccionada" in html
@@ -320,3 +318,57 @@ def test_us10_vista_historial_y_wireframes_figuras_14_y_15() -> None:
     assert 'id="tab-historial"' in eval_html
     assert 'id="tab-monitoreo"' in html
     assert 'id="tab-evaluacion"' in html
+
+
+def test_us10_generador_xlsx_ooxml_valido_escape_y_vacio() -> None:
+    """Valida que generar_excel_alertas produzca OOXML válido con escape XML y soporte lista vacía."""
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    from backend.app.application.generador_xlsx import generar_excel_alertas
+
+    for paquete, texto_esperado in [
+        (
+            {
+                "usuario": "vi_test<&>",
+                "fecha_exportacion": "2026-12-14 00:00:00",
+                "filtro_motivo": "Todos los eventos",
+                "alertas": [],
+            },
+            "Sin alertas registradas",
+        ),
+        (
+            {
+                "usuario": "vi",
+                "fecha_exportacion": "2026-12-14 00:00:00",
+                "filtro_motivo": "Tiempo en zona excedido",
+                "alertas": [
+                    {
+                        "fecha": "14/12/2026",
+                        "hora": "00:01:02",
+                        "motivo_alerta": "Tiempo <excedido> & alerta",
+                        "duracion_en_zona_segundos": 18.5,
+                        "nombre_archivo": "alerta_20261214.jpg",
+                    }
+                ],
+            },
+            "alerta_20261214.jpg",
+        ),
+    ]:
+        data = generar_excel_alertas(paquete)
+        with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
+            nombres = set(zf.namelist())
+            assert {
+                "[Content_Types].xml",
+                "_rels/.rels",
+                "xl/workbook.xml",
+                "xl/_rels/workbook.xml.rels",
+                "xl/styles.xml",
+                "xl/worksheets/sheet1.xml",
+            }.issubset(nombres)
+            for xml_name in nombres:
+                ET.fromstring(zf.read(xml_name))
+            sheet_txt = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            assert texto_esperado in sheet_txt
+
