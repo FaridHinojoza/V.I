@@ -924,9 +924,15 @@
       } else if (modoCerco === "EDITANDO" && vertices.length >= 4) {
         if (ev.key === "Escape") { ev.preventDefault(); alternarEdicionCerco(); }
         else if (ev.key === "Tab") {
-          ev.preventDefault();
-          verticeTecladoEvalIdx = (verticeTecladoEvalIdx + (ev.shiftKey ? vertices.length - 1 : 1)) % vertices.length;
-          renderizarEscena();
+          if (!ev.shiftKey && verticeTecladoEvalIdx < vertices.length - 1) {
+            ev.preventDefault();
+            verticeTecladoEvalIdx += 1;
+            renderizarEscena();
+          } else if (ev.shiftKey && verticeTecladoEvalIdx > 0) {
+            ev.preventDefault();
+            verticeTecladoEvalIdx -= 1;
+            renderizarEscena();
+          }
         } else if (esFlecha) {
           ev.preventDefault();
           var idxK = Math.max(0, Math.min(vertices.length - 1, verticeTecladoEvalIdx));

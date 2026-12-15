@@ -622,9 +622,15 @@
             ev.preventDefault();
             if (btnEditarCerco) { btnEditarCerco.click(); }
           } else if (ev.key === "Tab" && vertices.length >= 4) {
-            ev.preventDefault();
-            verticeTecladoIdx = (verticeTecladoIdx + (ev.shiftKey ? vertices.length - 1 : 1)) % vertices.length;
-            renderizarLienzo();
+            if (!ev.shiftKey && verticeTecladoIdx < vertices.length - 1) {
+              ev.preventDefault();
+              verticeTecladoIdx += 1;
+              renderizarLienzo();
+            } else if (ev.shiftKey && verticeTecladoIdx > 0) {
+              ev.preventDefault();
+              verticeTecladoIdx -= 1;
+              renderizarLienzo();
+            }
           } else if (
             vertices.length >= 4 &&
             (ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight")

@@ -479,6 +479,7 @@
 
     tr.addEventListener("click", function () { seleccionarAlerta(alerta, tr); });
     tr.addEventListener("keydown", function (ev) {
+      if (ev.target !== tr) { return; }
       if (ev.key === "Enter" || ev.key === " ") {
         ev.preventDefault();
         seleccionarAlerta(alerta, tr);

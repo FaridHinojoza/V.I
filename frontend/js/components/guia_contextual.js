@@ -267,10 +267,20 @@
       var objetivoMostrar = ultimoConfig || configRespaldo || null;
       if (objetivoMostrar) {
         renderizarPaso(objetivoMostrar);
+        if (!btnAccion.hidden && btnAccion.focus) { btnAccion.focus(); }
+        else if (btnCerrar && btnCerrar.focus) { btnCerrar.focus(); }
       } else {
         sincronizarBotonToggle();
       }
     }
+
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && (habilitada && pasoActual || mostrandoAvisoReabrir)) {
+        ev.preventDefault();
+        cerrarYRegistrar(false);
+        if (btnToggle && btnToggle.focus) { btnToggle.focus(); }
+      }
+    });
 
     btnCerrar.addEventListener("click", function () { cerrarYRegistrar(false); });
     btnAnterior.addEventListener("click", function () {
