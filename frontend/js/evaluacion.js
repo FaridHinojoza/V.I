@@ -230,6 +230,35 @@
     return Math.abs(suma) * 50.0;
   }
 
+  function validarGeometriaEvaluacion(pts) {
+    if (!pts || pts.length < 4) { return "Marque al menos 4 vértices sobre el fotograma para cerrar el cerco."; }
+    function orient(p, q, r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); }
+    function onSeg(p, q, r) {
+      return q.x >= Math.min(p.x, r.x) - 1e-9 && q.x <= Math.max(p.x, r.x) + 1e-9
+        && q.y >= Math.min(p.y, r.y) - 1e-9 && q.y <= Math.max(p.y, r.y) + 1e-9;
+    }
+    function cruzan(a, b, c, d) {
+      var o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b);
+      if (((o1 > 1e-9 && o2 < -1e-9) || (o1 < -1e-9 && o2 > 1e-9)) &&
+          ((o3 > 1e-9 && o4 < -1e-9) || (o3 < -1e-9 && o4 > 1e-9))) { return true; }
+      return (Math.abs(o1) <= 1e-9 && onSeg(a, c, b)) || (Math.abs(o2) <= 1e-9 && onSeg(a, d, b))
+        || (Math.abs(o3) <= 1e-9 && onSeg(c, a, d)) || (Math.abs(o4) <= 1e-9 && onSeg(c, b, d));
+    }
+    for (var i = 0; i < pts.length; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % pts.length];
+      for (var j = i + 2; j < pts.length; j++) {
+        if (i === 0 && j === pts.length - 1) { continue; }
+        if (cruzan(p1, p2, pts[j], pts[(j + 1) % pts.length])) {
+          return "El cerco no puede tener líneas cruzadas. Reacomode los vértices para formar un polígono válido.";
+        }
+      }
+    }
+    if (calcularAreaShoelace(pts) < 0.5) {
+      return "El cerco trazado tiene un área demasiado pequeña o puntos alineados. Amplíe la zona vigilada.";
+    }
+    return "";
+  }
+
   function setCelda(id, texto) {
     var el = VI.byId(id);
     if (el) { el.textContent = texto; }
@@ -257,50 +286,78 @@
     return (modoCerco === "CERRADO" || modoCerco === "EDITANDO") && vertices.length >= 4;
   }
 
-  function actualizarGuiaEvaluacion(tieneVideo) {
-    if (!guiaCtrl) { return; }
-    if (evaluando || ultimaEvaluacion) {
-      guiaCtrl.mostrar(null);
-      guiaCtrl.completar();
-      return;
-    }
-    if (!tieneVideo) {
-      guiaCtrl.mostrar({
+  var pasoManualEval = null;
+
+  function construirPasoGuiaEvalPorIndice(idx) {
+    var pasos = [
+      {
         objetivo: btnSeleccionar,
         etiquetaPaso: "Paso 1 de 5",
         titulo: "Cargue un video de prueba",
         texto: "Presione Seleccionar Video .MP4 para extraer el fotograma base."
-      });
-      return;
-    }
-    if (modoCerco === "INACTIVO") {
-      guiaCtrl.mostrar({
+      },
+      {
         objetivo: btnDibujar,
         etiquetaPaso: "Paso 2 de 5",
         titulo: "Trace el cerco virtual",
         texto: "Presione Dibujar Cerco para delimitar la zona de evaluación sobre el fotograma."
-      });
-      return;
-    }
-    if (modoCerco === "DIBUJANDO" && vertices.length < 4) {
-      guiaCtrl.mostrar({
+      },
+      {
         objetivo: evalStage || canvas,
         posicion: "dentro-arriba",
         etiquetaPaso: "Paso 3 de 5",
         titulo: "Marque de 4 a 6 puntos sobre el fotograma",
         texto: "Haga clic sobre el fotograma para definir el perímetro. Lleva " + vertices.length + " de 4 vértices mínimos."
-      });
-      return;
-    }
-    if (modoCerco === "DIBUJANDO" && vertices.length >= 4) {
-      guiaCtrl.mostrar({
+      },
+      {
         objetivo: btnCerrar,
         etiquetaPaso: "Paso 4 de 5",
         titulo: "Cierre el cerco virtual",
         texto: "Presione Cerrar Cerco para habilitar la edición y la comparativa."
-      });
+      },
+      {
+        objetivo: btnEjecutar,
+        etiquetaPaso: "Paso 5 de 5",
+        titulo: "Ejecute la comparativa dual",
+        texto: "Presione Ejecutar Comparativa Dual para comparar Con Cerco frente a Escena Completa."
+      }
+    ];
+    if (idx < 0 || idx >= pasos.length) { return null; }
+    var p = pasos[idx];
+    if (idx > 0) {
+      p.anteriorTexto = "Anterior";
+      p.onAnterior = function () { pasoManualEval = idx - 1; actualizarGuiaEvaluacion(Boolean(archivoMp4 && imagenBase)); };
+    }
+    p.accionTexto = idx === pasos.length - 1 ? "Finalizar" : "Siguiente";
+    p.onAccion = function () {
+      if (idx === pasos.length - 1) {
+        pasoManualEval = null;
+        guiaCtrl.mostrar(null);
+        guiaCtrl.completar();
+      } else {
+        pasoManualEval = idx + 1;
+        actualizarGuiaEvaluacion(Boolean(archivoMp4 && imagenBase));
+      }
+    };
+    return p;
+  }
+
+  function actualizarGuiaEvaluacion(tieneVideo) {
+    if (!guiaCtrl) { return; }
+    if (evaluando || ultimaEvaluacion) {
+      pasoManualEval = null;
+      guiaCtrl.mostrar(null);
+      guiaCtrl.completar();
       return;
     }
+    if (pasoManualEval !== null) {
+      guiaCtrl.mostrar(construirPasoGuiaEvalPorIndice(pasoManualEval));
+      return;
+    }
+    if (!tieneVideo) { guiaCtrl.mostrar(construirPasoGuiaEvalPorIndice(0)); return; }
+    if (modoCerco === "INACTIVO") { guiaCtrl.mostrar(construirPasoGuiaEvalPorIndice(1)); return; }
+    if (modoCerco === "DIBUJANDO" && vertices.length < 4) { guiaCtrl.mostrar(construirPasoGuiaEvalPorIndice(2)); return; }
+    if (modoCerco === "DIBUJANDO" && vertices.length >= 4) { guiaCtrl.mostrar(construirPasoGuiaEvalPorIndice(3)); return; }
     if (modoCerco === "EDITANDO") {
       guiaCtrl.mostrar({
         objetivo: evalStage || canvas,
@@ -311,22 +368,13 @@
       });
       return;
     }
-    guiaCtrl.mostrar({
-      objetivo: btnEjecutar,
-      etiquetaPaso: "Paso 5 de 5",
-      titulo: "Ejecute la comparativa dual",
-      texto: "Presione Ejecutar Comparativa Dual para comparar Con Cerco frente a Escena Completa."
-    });
+    guiaCtrl.mostrar(construirPasoGuiaEvalPorIndice(4));
   }
 
   if (btnAbrirGuia && guiaCtrl) {
     btnAbrirGuia.addEventListener("click", function () {
-      guiaCtrl.alternarManual({
-        objetivo: btnEditar || btnDescargarJson || btnSeleccionar,
-        etiquetaPaso: "Evaluación completada",
-        titulo: "Resultados listos para exportar",
-        texto: "Descargue el archivo .json, edite el cerco para repetir la comparativa o cargue otro video .mp4."
-      });
+      if (!guiaCtrl.estaActiva()) { pasoManualEval = 0; }
+      guiaCtrl.alternarManual(construirPasoGuiaEvalPorIndice(0));
     });
   }
 
@@ -402,6 +450,33 @@
     actualizarGuiaEvaluacion(tieneVideo);
   }
 
+  var cursorTecladoEval = { x: 0.5, y: 0.5 };
+  var cursorTecladoEvalActivo = false;
+  var verticeTecladoEvalIdx = 0;
+
+  function moverPuntoTecla(pt, key, paso, minV, maxV) {
+    var dx = key === "ArrowRight" ? paso : (key === "ArrowLeft" ? -paso : 0);
+    var dy = key === "ArrowDown" ? paso : (key === "ArrowUp" ? -paso : 0);
+    return { x: Math.max(minV, Math.min(maxV, pt.x + dx)), y: Math.max(minV, Math.min(maxV, pt.y + dy)) };
+  }
+
+  function dibujarMiraTecladoEval(w, h) {
+    if (modoCerco !== "DIBUJANDO" || !cursorTecladoEvalActivo) { return; }
+    var cx = cursorTecladoEval.x * w, cy = cursorTecladoEval.y * h;
+    ctx.save();
+    if (vertices.length > 0) {
+      var ult = vertices[vertices.length - 1];
+      ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.moveTo(ult.x * w, ult.y * h); ctx.lineTo(cx, cy);
+      ctx.strokeStyle = "rgba(245, 78, 0, 0.85)"; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy); ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.7)"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = "#f54e00"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   function renderizarEscena() {
     if (!ctx || !canvas || !imagenBase) { return; }
     var w = canvas.width;
@@ -414,7 +489,7 @@
     }
 
     ctx.drawImage(imagenBase, 0, 0, w, h);
-    if (vertices.length === 0) { return; }
+    if (vertices.length === 0) { dibujarMiraTecladoEval(w, h); return; }
 
     ctx.beginPath();
     ctx.moveTo(vertices[0].x * w, vertices[0].y * h);
@@ -450,26 +525,32 @@
       ctx.font = "bold 11px monospace";
       ctx.fillText("V" + (k + 1), vx + 8, vy - 6);
     }
+    dibujarMiraTecladoEval(w, h);
   }
 
   function iniciarDibujoCerco() {
     if (!imagenBase || evaluando) { return; }
     modoCerco = "DIBUJANDO";
     arrastrandoIdx = null;
+    cursorTecladoEval = { x: 0.5, y: 0.5 };
+    cursorTecladoEvalActivo = false;
     vertices = [];
     imagenResultado = null;
     ultimaEvaluacion = null;
     if (hintCerco) {
-      hintCerco.textContent = "Haga clic sobre el fotograma para marcar entre 4 y 6 vértices (Backspace deshace).";
+      hintCerco.textContent = "Haga clic o use las flechas y Espacio para marcar de 4 a 6 vértices (Backspace deshace).";
     }
     actualizarControles();
     renderizarEscena();
     guardarEstadoEvaluacion();
+    if (canvas && canvas.focus) { canvas.focus(); }
   }
 
   function cerrarCercoEvaluacion() {
-    if (vertices.length < 4) {
-      if (hintCerco) { hintCerco.textContent = "Marque al menos 4 vértices sobre el fotograma para cerrar el cerco."; }
+    var errGeo = validarGeometriaEvaluacion(vertices);
+    if (errGeo) {
+      if (hintCerco) { hintCerco.textContent = errGeo; }
+      if (window.VI && window.VI.showToast) { window.VI.showToast(errGeo, "error", 4500); }
       return;
     }
     modoCerco = "CERRADO";
@@ -496,11 +577,13 @@
       }
     } else {
       modoCerco = "EDITANDO";
+      cursorTecladoEvalActivo = false;
       imagenResultado = null;
       ultimaEvaluacion = null;
       if (hintCerco) {
-        hintCerco.textContent = "Arrastre cualquier vértice para reajustar el cerco y presione Finalizar.";
+        hintCerco.textContent = "Arrastre cualquier vértice o use Tab y flechas para reajustar el cerco y presione Finalizar.";
       }
+      if (canvas && canvas.focus) { canvas.focus(); }
     }
     actualizarControles();
     renderizarEscena();
@@ -747,24 +830,14 @@
   }
 
   if (canvas) {
-    canvas.addEventListener("click", function (ev) {
-      if (!imagenBase || modoCerco !== "DIBUJANDO" || evaluando) { return; }
-      var pt = obtenerCoordenadaNormalizada(ev);
-
-      if (vertices.length >= 4) {
+    function agregarVerticeEval(pt, permitirCierre) {
+      if (permitirCierre && vertices.length >= 4) {
         var distV1 = Math.hypot((pt.x - vertices[0].x) * canvas.width, (pt.y - vertices[0].y) * canvas.height);
-        if (distV1 <= 24) {
-          cerrarCercoEvaluacion();
-          return;
-        }
+        if (distV1 <= 24) { cerrarCercoEvaluacion(); return; }
       }
       if (vertices.length >= 6) { return; }
-
       vertices.push(pt);
-      if (vertices.length === 6) {
-        cerrarCercoEvaluacion();
-        return;
-      }
+      if (vertices.length === 6) { cerrarCercoEvaluacion(); return; }
       if (hintCerco) {
         hintCerco.textContent = vertices.length >= 4
           ? "Presione Cerrar Cerco, Enter o haga clic en V1 para cerrar (máximo 6 vértices)."
@@ -773,7 +846,15 @@
       actualizarControles();
       renderizarEscena();
       guardarEstadoEvaluacion();
+    }
+
+    canvas.addEventListener("click", function (ev) {
+      if (!imagenBase || modoCerco !== "DIBUJANDO" || evaluando) { return; }
+      cursorTecladoEvalActivo = false;
+      agregarVerticeEval(obtenerCoordenadaNormalizada(ev), true);
     });
+
+    var verticePrevioEval = null;
 
     canvas.addEventListener("pointerdown", function (ev) {
       if (!imagenBase || modoCerco !== "EDITANDO" || evaluando) { return; }
@@ -781,11 +862,17 @@
       var idx = encontrarVerticeCercano(pt);
       if (idx === -1) { return; }
       arrastrandoIdx = idx;
+      verticePrevioEval = { x: vertices[idx].x, y: vertices[idx].y };
       if (canvas.setPointerCapture) { canvas.setPointerCapture(ev.pointerId); }
       actualizarControles();
     });
 
     canvas.addEventListener("pointermove", function (ev) {
+      if (modoCerco === "DIBUJANDO" && cursorTecladoEvalActivo) {
+        cursorTecladoEvalActivo = false;
+        renderizarEscena();
+        return;
+      }
       if (arrastrandoIdx === null || modoCerco !== "EDITANDO") { return; }
       var pt = obtenerCoordenadaNormalizada(ev);
       vertices[arrastrandoIdx] = pt;
@@ -798,6 +885,14 @@
       if (canvas.releasePointerCapture && ev && ev.pointerId !== undefined) {
         try { canvas.releasePointerCapture(ev.pointerId); } catch (e) { /* ignorado */ }
       }
+      var errGeo = validarGeometriaEvaluacion(vertices);
+      if (errGeo && verticePrevioEval) {
+        vertices[arrastrandoIdx] = verticePrevioEval;
+        setCelda("res-area-cerco", calcularAreaShoelace(vertices).toFixed(1) + " %");
+        if (hintCerco) { hintCerco.textContent = errGeo; }
+        if (window.VI && window.VI.showToast) { window.VI.showToast(errGeo, "error", 4000); }
+      }
+      verticePrevioEval = null;
       arrastrandoIdx = null;
       actualizarControles();
       renderizarEscena();
@@ -808,21 +903,45 @@
     canvas.addEventListener("pointercancel", finalizarArrastreVertice);
 
     canvas.addEventListener("keydown", function (ev) {
-      if (!imagenBase || modoCerco !== "DIBUJANDO" || evaluando) { return; }
-      if ((ev.key === "Backspace" || ev.key === "Delete") && vertices.length > 0) {
-        ev.preventDefault();
-        vertices.pop();
-        if (hintCerco) {
-          hintCerco.textContent = vertices.length > 0
-            ? ("Último vértice deshecho. Quedan " + vertices.length + " de 6 vértices.")
-            : "Haga clic sobre el fotograma para trazar de 4 a 6 vértices.";
+      if (!imagenBase || evaluando) { return; }
+      var esFlecha = ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight";
+      if (modoCerco === "DIBUJANDO") {
+        if (esFlecha) {
+          ev.preventDefault();
+          cursorTecladoEvalActivo = true;
+          cursorTecladoEval = moverPuntoTecla(cursorTecladoEval, ev.key, ev.shiftKey ? 0.05 : 0.02, 0.02, 0.98);
+          renderizarEscena();
+        } else if (ev.key === " " || ev.code === "Space") {
+          ev.preventDefault(); cursorTecladoEvalActivo = true;
+          agregarVerticeEval({ x: cursorTecladoEval.x, y: cursorTecladoEval.y }, false);
+        } else if ((ev.key === "Backspace" || ev.key === "Delete") && vertices.length > 0) {
+          ev.preventDefault(); vertices.pop(); actualizarControles(); renderizarEscena(); guardarEstadoEvaluacion();
+        } else if (ev.key === "Enter" && vertices.length >= 4) {
+          ev.preventDefault(); cursorTecladoEvalActivo = false; cerrarCercoEvaluacion();
+        } else if (ev.key === "Escape") {
+          ev.preventDefault(); cursorTecladoEvalActivo = false; limpiarCerco();
         }
-        actualizarControles();
-        renderizarEscena();
-        guardarEstadoEvaluacion();
-      } else if (ev.key === "Enter" && vertices.length >= 4) {
-        ev.preventDefault();
-        cerrarCercoEvaluacion();
+      } else if (modoCerco === "EDITANDO" && vertices.length >= 4) {
+        if (ev.key === "Escape") { ev.preventDefault(); alternarEdicionCerco(); }
+        else if (ev.key === "Tab") {
+          ev.preventDefault();
+          verticeTecladoEvalIdx = (verticeTecladoEvalIdx + (ev.shiftKey ? vertices.length - 1 : 1)) % vertices.length;
+          renderizarEscena();
+        } else if (esFlecha) {
+          ev.preventDefault();
+          var idxK = Math.max(0, Math.min(vertices.length - 1, verticeTecladoEvalIdx));
+          var prev = { x: vertices[idxK].x, y: vertices[idxK].y };
+          vertices[idxK] = moverPuntoTecla(prev, ev.key, ev.shiftKey ? 0.04 : 0.015, 0.0, 1.0);
+          var errK = validarGeometriaEvaluacion(vertices);
+          if (errK) {
+            vertices[idxK] = prev;
+            if (window.VI && window.VI.showToast) { window.VI.showToast(errK, "error", 3500); }
+          } else {
+            setCelda("res-area-cerco", calcularAreaShoelace(vertices).toFixed(1) + " %");
+            guardarEstadoEvaluacion();
+          }
+          renderizarEscena();
+        }
       }
     });
   }

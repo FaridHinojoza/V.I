@@ -102,6 +102,8 @@
         etiquetaPaso: "Paso 2 de 4",
         titulo: "Filtre por fecha",
         texto: "Use el calendario para consultar únicamente las alertas registradas en un día específico.",
+        anteriorTexto: "Anterior",
+        onAnterior: function () { mostrarPasoGuiaHistorial(0); },
         accionTexto: "Siguiente",
         onAccion: function () { mostrarPasoGuiaHistorial(2); }
       };
@@ -116,6 +118,8 @@
         etiquetaPaso: "Paso 3 de 4",
         titulo: "Revise y descargue sus capturas",
         texto: "Haga clic en cualquier fila para ver la fotografía y el detalle a la derecha, o presione Descargar para guardar la imagen.",
+        anteriorTexto: "Anterior",
+        onAnterior: function () { mostrarPasoGuiaHistorial(1); },
         accionTexto: "Siguiente",
         onAccion: function () { mostrarPasoGuiaHistorial(3); }
       };
@@ -126,6 +130,8 @@
         etiquetaPaso: "Paso 4 de 4",
         titulo: "Exporte su informe en Excel",
         texto: "Presione Exportar Excel para descargar el historial filtrado en un archivo de Excel listo para revisar.",
+        anteriorTexto: "Anterior",
+        onAnterior: function () { mostrarPasoGuiaHistorial(2); },
         accionTexto: "Finalizar",
         onAccion: function () { mostrarPasoGuiaHistorial(4); }
       };
@@ -344,12 +350,12 @@
       var filas = tbody.querySelectorAll("tr");
       for (var i = 0; i < filas.length; i++) {
         filas[i].classList.remove("hist-row-selected");
-        filas[i].setAttribute("aria-selected", "false");
+        filas[i].removeAttribute("aria-current");
       }
     }
     if (filaTr) {
       filaTr.classList.add("hist-row-selected");
-      filaTr.setAttribute("aria-selected", "true");
+      filaTr.setAttribute("aria-current", "true");
     }
 
     var fh = formatearFechaHoraLocal(alerta);
@@ -433,7 +439,7 @@
     var esSeleccionada = Boolean(alertaSeleccionada && alertaSeleccionada.id && alertaSeleccionada.id === alerta.id);
     tr.className = "hist-row-interactive" + (esSeleccionada ? " hist-row-selected" : "");
     tr.tabIndex = 0;
-    tr.setAttribute("aria-selected", esSeleccionada ? "true" : "false");
+    if (esSeleccionada) { tr.setAttribute("aria-current", "true"); }
     var fh = formatearFechaHoraLocal(alerta);
 
     var tdFecha = document.createElement("td");

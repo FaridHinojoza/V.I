@@ -7,11 +7,11 @@
   top: 0;
   left: 0;
   z-index: 1100;
-  width: min(304px, calc(100vw - 24px));
-  padding: 12px 14px;
-  background: var(--surface-card);
-  color: var(--ink);
-  border: 1px solid var(--ink);
+  width: min(312px, calc(100vw - 24px));
+  padding: 13px 15px;
+  background: var(--ink);
+  color: var(--canvas);
+  border: 1px solid #3c3a30;
   border-radius: var(--rounded-md);
   font-family: var(--font-sans);
   opacity: 0;
@@ -27,12 +27,13 @@
 
 .guia-coach-canvas {
   width: min(360px, calc(100vw - 32px));
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(38, 37, 30, 0.96);
   pointer-events: none;
 }
 
 .guia-coach-canvas .guia-coach-close,
-.guia-coach-canvas .guia-coach-btn {
+.guia-coach-canvas .guia-coach-btn,
+.guia-coach-canvas .guia-coach-btn-prev {
   pointer-events: auto;
 }
 
@@ -41,7 +42,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 
 .guia-coach-paso {
@@ -49,9 +50,9 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--rounded-pill);
-  background: var(--canvas);
-  border: 1px solid var(--hairline-strong);
-  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f7f7f4;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.45px;
@@ -65,7 +66,7 @@
   border: 1px solid transparent;
   border-radius: var(--rounded-sm);
   background: transparent;
-  color: var(--muted);
+  color: #cfcdc4;
   font-size: 16px;
   font-weight: 600;
   line-height: 1;
@@ -76,22 +77,22 @@
 }
 
 .guia-coach-close:hover {
-  background: var(--canvas);
-  color: var(--ink);
-  border-color: var(--hairline-strong);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .guia-coach-close:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .guia-coach-titulo {
-  margin: 0 0 3px;
+  margin: 0 0 4px;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--ink);
+  color: #ffffff;
 }
 
 .guia-coach-texto {
@@ -99,25 +100,25 @@
   font-size: 12.5px;
   font-weight: 400;
   line-height: 1.45;
-  color: var(--body);
+  color: #dedcd4;
 }
 
 .guia-coach-footer {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 11px;
 }
 
 .guia-coach-footer.hidden {
   display: none;
 }
 
-.guia-coach-btn {
+.guia-coach-btn,
+.guia-coach-btn-prev {
   padding: 5px 12px;
-  border: 1px solid var(--ink);
   border-radius: var(--rounded-sm);
-  background: var(--ink);
-  color: var(--canvas);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
@@ -125,14 +126,37 @@
   cursor: pointer;
 }
 
-.guia-coach-btn:hover {
+.guia-coach-btn {
+  margin-left: auto;
+  border: 1px solid var(--primary);
   background: var(--primary);
-  border-color: var(--primary);
   color: var(--on-primary);
 }
 
-.guia-coach-btn:focus-visible {
-  outline: 2px solid var(--primary);
+.guia-coach-btn:hover {
+  background: #d04200;
+  border-color: #d04200;
+}
+
+.guia-coach-btn-prev {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: #f7f7f4;
+}
+
+.guia-coach-btn-prev:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.guia-coach-btn-prev.hidden,
+.guia-coach-btn.hidden {
+  display: none;
+}
+
+.guia-coach-btn:focus-visible,
+.guia-coach-btn-prev:focus-visible {
+  outline: 2px solid var(--on-primary);
   outline-offset: 2px;
 }
 
@@ -140,21 +164,21 @@
   position: absolute;
   width: 10px;
   height: 10px;
-  background: var(--surface-card);
+  background: var(--ink);
   transform: rotate(45deg);
   pointer-events: none;
 }
 
 .guia-coach-arriba .guia-coach-arrow {
   bottom: -6px;
-  border-right: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  border-right: 1px solid #3c3a30;
+  border-bottom: 1px solid #3c3a30;
 }
 
 .guia-coach-abajo .guia-coach-arrow {
   top: -6px;
-  border-left: 1px solid var(--ink);
-  border-top: 1px solid var(--ink);
+  border-left: 1px solid #3c3a30;
+  border-top: 1px solid #3c3a30;
 }
 
 .guia-coach-canvas .guia-coach-arrow {

@@ -26,12 +26,74 @@ class CercoInvalidoError(Exception):
     """Excepción de dominio lanzada ante transgresiones de la geometría del cerco."""
 
 
+def _orientacion(
+    p: Tuple[float, float], q: Tuple[float, float], r: Tuple[float, float]
+) -> float:
+    """Calcula el producto cruzado 2D (q - p) x (r - p) para determinar giro/colinealidad."""
+    return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+
+def _punto_en_segmento(
+    p: Tuple[float, float], q: Tuple[float, float], r: Tuple[float, float]
+) -> bool:
+    """Retorna True si el punto colineal `q` cae dentro del bounding box del segmento `p-r`."""
+    eps = 1e-9
+    return (
+        min(p[0], r[0]) - eps <= q[0] <= max(p[0], r[0]) + eps
+        and min(p[1], r[1]) - eps <= q[1] <= max(p[1], r[1]) + eps
+    )
+
+
+def _segmentos_se_cruzan(
+    p1: Tuple[float, float],
+    p2: Tuple[float, float],
+    p3: Tuple[float, float],
+    p4: Tuple[float, float],
+) -> bool:
+    """Determina si los segmentos cerrados (p1, p2) y (p3, p4) se intersectan."""
+    eps = 1e-9
+    o1 = _orientacion(p1, p2, p3)
+    o2 = _orientacion(p1, p2, p4)
+    o3 = _orientacion(p3, p4, p1)
+    o4 = _orientacion(p3, p4, p2)
+
+    if ((o1 > eps and o2 < -eps) or (o1 < -eps and o2 > eps)) and (
+        (o3 > eps and o4 < -eps) or (o3 < -eps and o4 > eps)
+    ):
+        return True
+    if abs(o1) <= eps and _punto_en_segmento(p1, p3, p2):
+        return True
+    if abs(o2) <= eps and _punto_en_segmento(p1, p4, p2):
+        return True
+    if abs(o3) <= eps and _punto_en_segmento(p3, p1, p4):
+        return True
+    if abs(o4) <= eps and _punto_en_segmento(p3, p2, p4):
+        return True
+    return False
+
+
+def _poligono_auto_intersecta(puntos: Sequence[Tuple[float, float]]) -> bool:
+    """Detecta aristas no adyacentes cruzadas en un polígono de 4 a 6 vértices (O(N^2))."""
+    n = len(puntos)
+    for i in range(n):
+        p1, p2 = puntos[i], puntos[(i + 1) % n]
+        for j in range(i + 2, n):
+            # Omitir el par adyacente entre la última arista y la primera
+            if i == 0 and j == n - 1:
+                continue
+            p3, p4 = puntos[j], puntos[(j + 1) % n]
+            if _segmentos_se_cruzan(p1, p2, p3, p4):
+                return True
+    return False
+
+
 # --- Entidad principal: polígono dinámico de 4 a 6 vértices en memoria ---
 class CercoVirtualEnMemoria:
     """Representa el cerco virtual dinámico mantenido exclusivamente en memoria de sesión."""
 
     VERTICES_MIN: int = 4
     VERTICES_MAX: int = 6
+    AREA_MINIMA_PCT: float = 0.5
 
     def __init__(self, vertices: Optional[Sequence[Tuple[float, float]]] = None) -> None:
         """Inicializa la instancia en memoria con vértices normalizados opcionales.
@@ -128,6 +190,30 @@ class CercoVirtualEnMemoria:
             p_siguiente = puntos_validados[(i + 1) % len(puntos_validados)]
             if abs(p_actual[0] - p_siguiente[0]) < 1e-5 and abs(p_actual[1] - p_siguiente[1]) < 1e-5:
                 raise CercoInvalidoError("El cerco contiene vértices adyacentes duplicados o colapsados.")
+
+        # Prevención geométrica de errores (ISO 9241-11 / Nielsen H5): bloquear colinealidad, cruces y área degenerada
+        p0, p1 = puntos_validados[0], puntos_validados[1]
+        if all(abs(_orientacion(p0, p1, pk)) <= 1e-6 for pk in puntos_validados[2:]):
+            raise CercoInvalidoError(
+                "El cerco trazado tiene un área demasiado pequeña o puntos alineados. Amplíe la zona vigilada."
+            )
+
+        if _poligono_auto_intersecta(puntos_validados):
+            raise CercoInvalidoError(
+                "El cerco no puede tener líneas cruzadas. Reacomode los vértices para formar un polígono válido."
+            )
+
+        n_pts = len(puntos_validados)
+        suma_area = sum(
+            (puntos_validados[i][0] * puntos_validados[(i + 1) % n_pts][1])
+            - (puntos_validados[(i + 1) % n_pts][0] * puntos_validados[i][1])
+            for i in range(n_pts)
+        )
+        area_pct = abs(suma_area) * 50.0
+        if area_pct < self.AREA_MINIMA_PCT:
+            raise CercoInvalidoError(
+                "El cerco trazado tiene un área demasiado pequeña o puntos alineados. Amplíe la zona vigilada."
+            )
 
         self._vertices = puntos_validados
         self._estado = EstadoCerco.NORMAL

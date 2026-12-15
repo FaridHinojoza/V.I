@@ -173,6 +173,28 @@ def test_us03_cp03_rechazo_menos_de_4_vertices() -> None:
         cerco.definir_vertices(puntos_3)
 
     assert "mínimo de 4 vértices" in str(exc_info.value)
+
+
+def test_us03_rechazo_poligono_auto_intersectado() -> None:
+    """Prevención geométrica: rechaza polígono con aristas cruzadas (reloj de arena)."""
+    reloj_arena = [(0.1, 0.1), (0.8, 0.8), (0.8, 0.1), (0.1, 0.8)]
+    cerco = CercoVirtualEnMemoria()
+
+    with pytest.raises(CercoInvalidoError) as exc_info:
+        cerco.definir_vertices(reloj_arena)
+
+    assert "líneas cruzadas" in str(exc_info.value)
+
+
+def test_us03_rechazo_poligono_colineal_area_degenerada() -> None:
+    """Prevención geométrica: rechaza 4 vértices alineados con área nula (< 0.5 %)."""
+    colineales = [(0.1, 0.5), (0.3, 0.5), (0.6, 0.5), (0.9, 0.5)]
+    cerco = CercoVirtualEnMemoria()
+
+    with pytest.raises(CercoInvalidoError) as exc_info:
+        cerco.definir_vertices(colineales)
+
+    assert "área demasiado pequeña" in str(exc_info.value)
     assert not cerco.esta_cerrado
     assert cerco.cantidad_vertices == 0
 

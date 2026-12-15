@@ -89,8 +89,28 @@
     var btnCerrarX = opciones.btnCerrarX;
     var obtenerToken = opciones.obtenerToken;
 
+    var ALERTAS_SESSION_KEY = "vi_alertas_sesion";
     var alertasPorId = {};
+    var alertasSesionOrdenadas = [];
     var alertaAbierta = null;
+
+    function guardarAlertasSesion() {
+      if (!contenedorLista) { return; }
+      try {
+        var lista = alertasSesionOrdenadas.slice(0, MAX_TARJETAS_SESION);
+        try {
+          window.sessionStorage.setItem(ALERTAS_SESSION_KEY, JSON.stringify(lista));
+        } catch (quotaErr) {
+          // Si excede cuota con miniaturas base64, guardar metadatos + id para recuperar imagen vía API
+          var liviana = lista.map(function (a) {
+            var copia = Object.assign({}, a);
+            delete copia.captura_jpg;
+            return copia;
+          });
+          window.sessionStorage.setItem(ALERTAS_SESSION_KEY, JSON.stringify(liviana));
+        }
+      } catch (e) { /* ignorado */ }
+    }
     var focusTrap = (window.VI && window.VI.createFocusTrap && modalOverlay)
       ? window.VI.createFocusTrap(modalOverlay, cerrarVisor)
       : null;
@@ -174,7 +194,24 @@
       var thumb = document.createElement("img");
       thumb.className = "alerta-thumb";
       thumb.alt = "Captura de alerta de " + formatearTrackId(alerta.track_id) + ", " + motivoVisible;
-      if (alerta.captura_jpg) { thumb.src = alerta.captura_jpg; }
+      if (alerta.captura_jpg) {
+        thumb.src = alerta.captura_jpg;
+      } else if (alerta.id && obtenerToken) {
+        var tk = obtenerToken();
+        if (tk) {
+          fetch("/api/alertas/" + encodeURIComponent(alerta.id), {
+            headers: { "Authorization": "Bearer " + tk }
+          })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (det) {
+              if (det && det.captura_jpg) {
+                alerta.captura_jpg = det.captura_jpg;
+                thumb.src = det.captura_jpg;
+              }
+            })
+            .catch(function () { /* ignorado */ });
+        }
+      }
 
       var meta = document.createElement("div");
       meta.className = "alerta-meta";
@@ -273,11 +310,15 @@
       }
     }
 
-    function agregarAlerta(alerta) {
+    function agregarAlerta(alerta, silencioso) {
       if (!alerta || !contenedorLista) { return; }
       if (alerta.id) {
         if (alertasPorId[alerta.id]) { return; }
         alertasPorId[alerta.id] = alerta;
+      }
+      alertasSesionOrdenadas.unshift(alerta);
+      if (alertasSesionOrdenadas.length > MAX_TARJETAS_SESION) {
+        alertasSesionOrdenadas.length = MAX_TARJETAS_SESION;
       }
 
       if (estadoVacio) { estadoVacio.classList.add("hidden"); }
@@ -294,7 +335,26 @@
         contenedorLista.removeChild(contenedorLista.lastChild);
       }
 
-      reproducirSonidoCaptura();
+      if (!silencioso) {
+        guardarAlertasSesion();
+        reproducirSonidoCaptura();
+      }
+    }
+
+    function restaurarAlertasSesion() {
+      if (!contenedorLista) { return 0; }
+      try {
+        var raw = window.sessionStorage.getItem(ALERTAS_SESSION_KEY);
+        if (!raw) { return 0; }
+        var lista = JSON.parse(raw);
+        if (!Array.isArray(lista) || lista.length === 0) { return 0; }
+        for (var i = lista.length - 1; i >= 0; i--) {
+          agregarAlerta(lista[i], true);
+        }
+        return alertasSesionOrdenadas.length;
+      } catch (e) {
+        return 0;
+      }
     }
 
     if (btnCerrar) { btnCerrar.addEventListener("click", cerrarVisor); }
@@ -315,6 +375,8 @@
 
     return {
       agregarAlerta: agregarAlerta,
+      restaurarAlertasSesion: restaurarAlertasSesion,
+      contarAlertasSesion: function () { return alertasSesionOrdenadas.length; },
       abrirVisor: abrirVisor,
       cerrarVisor: cerrarVisor
     };

@@ -13,6 +13,10 @@
   var origenSeleccionado = "local"; // "local" | "rtsp"
   var rtspActivo = false;
   var rtspConectando = false;
+  var usuarioActual = "";
+  var cercoPendienteRestaurar = null;
+  var umbralesPendientesRestaurar = null;
+  var estadoMonitoreoRestaurado = false;
 
   // Estado de Detección de Peatones con YOLO en CPU y RAM (US-04 / RF-07 / RNF-01)
   var deteccionesActivas = [];
@@ -35,6 +39,8 @@
   var placeholderStage = VI.byId("stage-placeholder");
   var placeholderIdle = VI.byId("stage-idle");
   var placeholderLoading = VI.byId("stage-loading");
+  var placeholderLoadingTitle = VI.byId("stage-loading-title");
+  var placeholderLoadingText = VI.byId("stage-loading-text");
   var placeholderText = VI.byId("stage-placeholder-text");
 
   var ESQUEMA_CAMARA_RE = /^(?:rtsp|rtsps|http|https):\/\/[^\s<>]+$/i;
@@ -77,8 +83,10 @@
       return res.json().catch(function () { return null; });
     })
     .then(function (data) {
-      if (data && data.usuario && VI.setHeaderUser) {
-        VI.setHeaderUser(data.usuario);
+      if (data && data.usuario) {
+        usuarioActual = data.usuario;
+        if (VI.setHeaderUser) { VI.setHeaderUser(data.usuario); }
+        restaurarEstadoMonitoreo(data.usuario);
       }
       if (data && data.mostrar_guia === true && guiaCtrl) {
         guiaCtrl.habilitarAutomatica(data.usuario);
@@ -86,9 +94,15 @@
     })
     .catch(function () { /* Intermitencia de red tolerada */ });
 
-  function mostrarEstadoCargaCamara(activo) {
+  function mostrarEstadoCargaCamara(activo, titulo, subtitulo) {
     if (placeholderIdle) { placeholderIdle.classList.toggle("hidden", Boolean(activo)); }
     if (placeholderLoading) { placeholderLoading.classList.toggle("hidden", !activo); }
+    if (activo && placeholderLoadingTitle) {
+      placeholderLoadingTitle.textContent = titulo || "Conectando a la cámara...";
+    }
+    if (activo && placeholderLoadingText) {
+      placeholderLoadingText.textContent = subtitulo || "Estableciendo conexión con la cámara. Espere un momento.";
+    }
     if (activo && placeholderStage) { placeholderStage.classList.remove("hidden"); }
     if (btnIniciarCamara) {
       if (activo) {
@@ -99,6 +113,10 @@
         btnIniciarCamara.removeAttribute("aria-busy");
       }
     }
+  }
+
+  function textoBotonIniciar() {
+    return "Conectar Cámara";
   }
 
   function estaCamaraActiva() {
@@ -140,7 +158,14 @@
       actualizarCeldaMetrica("metric-bw", Number(metricas.ancho_banda_kbs).toFixed(1) + " KB/s");
     }
     if (metricas.peatones !== undefined && metricas.alertas !== undefined) {
-      actualizarCeldaMetrica("metric-conteo", metricas.peatones + " / " + metricas.alertas);
+      var pNum = Number(metricas.peatones) || 0;
+      var aSes = alertasCtrl && alertasCtrl.contarAlertasSesion ? alertasCtrl.contarAlertasSesion() : 0;
+      var aNum = Math.max(Number(metricas.alertas) || 0, aSes);
+      actualizarCeldaMetrica("metric-conteo", pNum + " / " + aNum);
+      actualizarCeldaMetrica("live-peatones-count", String(pNum));
+      actualizarCeldaMetrica("live-alertas-count", String(aNum));
+      var pillAlertas = VI.byId("live-alertas-pill");
+      if (pillAlertas) { pillAlertas.classList.toggle("live-stat-pill-alert", aNum > 0); }
     }
   }
 
@@ -158,7 +183,12 @@
     actualizarCeldaMetrica("metric-ram", "-- MB");
     actualizarCeldaMetrica("metric-gpu", "-- %");
     actualizarCeldaMetrica("metric-bw", "-- KB/s");
-    actualizarCeldaMetrica("metric-conteo", "0 / 0");
+    var aSes = alertasCtrl && alertasCtrl.contarAlertasSesion ? alertasCtrl.contarAlertasSesion() : 0;
+    actualizarCeldaMetrica("metric-conteo", "0 / " + aSes);
+    actualizarCeldaMetrica("live-peatones-count", "0");
+    actualizarCeldaMetrica("live-alertas-count", String(aSes));
+    var pillAlertas = VI.byId("live-alertas-pill");
+    if (pillAlertas) { pillAlertas.classList.toggle("live-stat-pill-alert", aSes > 0); }
   }
 
   // --- Instanciación de controladores modulares (guía contextual, cerco, umbrales y alertas) ---
@@ -169,8 +199,9 @@
   var inputUmbralTiempo = VI.byId("umbral-tiempo");
   var inputUmbralTrayectoria = VI.byId("umbral-trayectoria");
   var btnAplicarUmbrales = VI.byId("aplicar-umbrales");
-  var videoStage = VI.byId("video-stage");
-  var pasoGuiaUmbrales = 0; // 0: tiempo, 1: movimiento repetitivo, 2: aplicar cambios, 3: fin
+  var videoStage = VI.byId("video-stage-container");
+  var pasoManualMonitoreo = null;
+  var pasoGuiaUmbrales = 0; // 0: tiempo, 1: recorrido repetitivo, 2: aplicar cambios, 3: fin
   var ultimoEstadoFlujo = { camaraActiva: false, modoCerco: "INACTIVO", vertices: 0 };
   var guiaCtrl = window.VIGuia
     ? window.VIGuia.crearGuiaContextual("monitoreo", {
@@ -180,130 +211,84 @@
     : null;
 
   function avanzarPasoGuiaUmbrales(siguientePaso) {
+    pasoManualMonitoreo = null;
     pasoGuiaUmbrales = siguientePaso;
     actualizarGuiaMonitoreo(ultimoEstadoFlujo);
   }
 
-  function construirPasoGuiaMonitoreo(estado) {
+  function construirListaPasosMonitoreo(estado) {
+    var pasos = [];
+    if (origenSeleccionado === "rtsp") {
+      pasos.push({ objetivo: inputRtspUrl || filaConfigRtsp, titulo: "Ingrese el enlace de la cámara", texto: "Escriba el enlace RTSP o HTTP de la cámara en red para conectarla." });
+    }
+    pasos.push(
+      { objetivo: btnIniciarCamara, titulo: "Conecte la cámara", texto: "Presione " + textoBotonIniciar() + " para activar el video en vivo." },
+      { objetivo: btnDibujarCerco, titulo: "Trace el cerco virtual", texto: "Presione Dibujar Cerco para delimitar la zona de vigilancia sobre el video." },
+      { objetivo: videoStage || canvasElement, posicion: "dentro-arriba", titulo: "Marque de 4 a 6 puntos sobre el video", texto: "Haga clic sobre el video para definir el perímetro. Lleva " + ((estado && estado.vertices) || 0) + " de 4 vértices mínimos." },
+      { objetivo: btnCerrarCerco, titulo: "Cierre el cerco virtual", texto: "Presione Cerrar Cerco para activar la detección de merodeo." },
+      { objetivo: inputUmbralTiempo, titulo: "Configure el tiempo máximo en la zona", texto: "Define cuántos segundos puede permanecer una persona dentro del cerco antes de activar una alerta. Deslice entre 5 y 300 segundos." },
+      { objetivo: inputUmbralTrayectoria, titulo: "Configure el recorrido repetitivo", texto: "Detecta cuando una persona camina de ida y vuelta o da vueltas dentro de la zona. Use bajo para permitir más desplazamiento, medio para uso normal y alto para alertar más rápido." },
+      { objetivo: btnAplicarUmbrales, titulo: "Aplique su configuración de alertas", texto: "Presione Aplicar Cambios para guardar sus ajustes en vivo sin detener la cámara. Si desea conservar los valores actuales, presione Finalizar." }
+    );
+    return pasos;
+  }
+
+  function obtenerIndiceAutoMonitoreo(estado) {
     var esRtsp = origenSeleccionado === "rtsp";
-    var totalPasos = esRtsp ? 8 : 7;
     var offset = esRtsp ? 1 : 0;
     var urlRtsp = inputRtspUrl ? inputRtspUrl.value.trim() : "";
-
     if (!estado || !estado.camaraActiva) {
       pasoGuiaUmbrales = 0;
-      if (esRtsp && !ESQUEMA_CAMARA_RE.test(urlRtsp)) {
-        return {
-          objetivo: inputRtspUrl || filaConfigRtsp,
-          etiquetaPaso: "Paso 1 de " + totalPasos,
-          titulo: "Ingrese el enlace de la cámara",
-          texto: "Escriba el enlace RTSP o HTTP de la cámara en red para conectarla."
-        };
-      }
-      return {
-        objetivo: btnIniciarCamara,
-        etiquetaPaso: "Paso " + (1 + offset) + " de " + totalPasos,
-        titulo: "Conecte la cámara",
-        texto: "Presione Iniciar Cámara para activar el video en vivo."
-      };
+      return (esRtsp && !ESQUEMA_CAMARA_RE.test(urlRtsp)) ? 0 : offset;
     }
-    if (estado.modoCerco === "INACTIVO") {
-      pasoGuiaUmbrales = 0;
-      return {
-        objetivo: btnDibujarCerco,
-        etiquetaPaso: "Paso " + (2 + offset) + " de " + totalPasos,
-        titulo: "Trace el cerco virtual",
-        texto: "Presione Dibujar Cerco para delimitar la zona de vigilancia sobre el video."
-      };
-    }
-    if (estado.modoCerco === "DIBUJANDO" && estado.vertices < 4) {
-      pasoGuiaUmbrales = 0;
-      return {
-        objetivo: videoStage || canvasElement,
-        posicion: "dentro-arriba",
-        etiquetaPaso: "Paso " + (3 + offset) + " de " + totalPasos,
-        titulo: "Marque de 4 a 6 puntos sobre el video",
-        texto: "Haga clic sobre el video para definir el perímetro. Lleva " + estado.vertices + " de 4 vértices mínimos."
-      };
-    }
-    if (estado.modoCerco === "DIBUJANDO" && estado.vertices >= 4) {
-      pasoGuiaUmbrales = 0;
-      return {
-        objetivo: btnCerrarCerco,
-        etiquetaPaso: "Paso " + (4 + offset) + " de " + totalPasos,
-        titulo: "Cierre el cerco virtual",
-        texto: "Presione Cerrar Cerco para activar la detección de merodeo."
-      };
-    }
+    if (estado.modoCerco === "INACTIVO") { pasoGuiaUmbrales = 0; return 1 + offset; }
+    if (estado.modoCerco === "DIBUJANDO" && estado.vertices < 4) { pasoGuiaUmbrales = 0; return 2 + offset; }
+    if (estado.modoCerco === "DIBUJANDO" && estado.vertices >= 4) { pasoGuiaUmbrales = 0; return 3 + offset; }
     if (estado.modoCerco === "CERRADO" || estado.modoCerco === "EDITANDO") {
-      if (pasoGuiaUmbrales === 0 && inputUmbralTiempo) {
-        return {
-          objetivo: inputUmbralTiempo,
-          etiquetaPaso: "Paso " + (5 + offset) + " de " + totalPasos,
-          titulo: "Configure el tiempo máximo en la zona",
-          texto: "Define cuántos segundos puede permanecer una persona dentro del cerco antes de activar una alerta. Deslice entre 5 y 300 segundos.",
-          accionTexto: "Siguiente",
-          onAccion: function () { avanzarPasoGuiaUmbrales(1); }
-        };
-      }
-      if (pasoGuiaUmbrales === 1 && inputUmbralTrayectoria) {
-        return {
-          objetivo: inputUmbralTrayectoria,
-          etiquetaPaso: "Paso " + (6 + offset) + " de " + totalPasos,
-          titulo: "Configure el recorrido repetitivo",
-          texto: "Detecta recorridos repetitivos combinando distancia acumulada y cambios de dirección (>90° y >160°) dentro de la zona. Use Bajo para permitir más desplazamiento, Medio para uso normal y Alto para alertar más rápido.",
-          accionTexto: "Siguiente",
-          onAccion: function () { avanzarPasoGuiaUmbrales(2); }
-        };
-      }
-      if (pasoGuiaUmbrales === 2 && btnAplicarUmbrales) {
-        return {
-          objetivo: btnAplicarUmbrales,
-          etiquetaPaso: "Paso " + (7 + offset) + " de " + totalPasos,
-          titulo: "Aplique su configuración de alertas",
-          texto: "Presione Aplicar Cambios para guardar sus ajustes en vivo sin detener la cámara. Si desea conservar los valores actuales, presione Finalizar.",
-          accionTexto: "Finalizar",
-          onAccion: function () { avanzarPasoGuiaUmbrales(3); }
-        };
-      }
+      return pasoGuiaUmbrales < 3 ? (4 + offset + pasoGuiaUmbrales) : -1;
     }
-    return null;
+    return -1;
+  }
+
+  function construirPasoConControles(pasos, idx) {
+    if (idx < 0 || idx >= pasos.length) { return null; }
+    var p = Object.assign({}, pasos[idx], { etiquetaPaso: "Paso " + (idx + 1) + " de " + pasos.length });
+    if (idx > 0) {
+      p.anteriorTexto = "Anterior";
+      p.onAnterior = function () { pasoManualMonitoreo = idx - 1; actualizarGuiaMonitoreo(null); };
+    }
+    p.accionTexto = idx === pasos.length - 1 ? "Finalizar" : "Siguiente";
+    p.onAccion = function () {
+      if (idx === pasos.length - 1) {
+        pasoManualMonitoreo = null;
+        pasoGuiaUmbrales = 3;
+        guiaCtrl.mostrar(null);
+        guiaCtrl.completar();
+      } else {
+        pasoManualMonitoreo = idx + 1;
+        actualizarGuiaMonitoreo(null);
+      }
+    };
+    return p;
   }
 
   function actualizarGuiaMonitoreo(estado) {
     if (!guiaCtrl) { return; }
-    if (estado && estado.conectando) {
-      guiaCtrl.ocultar();
-      return;
-    }
-    if (estado) { ultimoEstadoFlujo = estado; }
-    var paso = construirPasoGuiaMonitoreo(ultimoEstadoFlujo);
-    if (paso) {
-      guiaCtrl.mostrar(paso);
-      return;
-    }
+    if (estado && estado.conectando) { guiaCtrl.ocultar(); return; }
+    if (estado) { ultimoEstadoFlujo = estado; pasoManualMonitoreo = null; }
+    var pasos = construirListaPasosMonitoreo(ultimoEstadoFlujo);
+    var idx = pasoManualMonitoreo !== null ? pasoManualMonitoreo : obtenerIndiceAutoMonitoreo(ultimoEstadoFlujo);
+    var paso = construirPasoConControles(pasos, idx);
+    if (paso) { guiaCtrl.mostrar(paso); return; }
     guiaCtrl.mostrar(null);
     guiaCtrl.completar();
   }
 
   if (btnAbrirGuia && guiaCtrl) {
     btnAbrirGuia.addEventListener("click", function () {
-      if (
-        !guiaCtrl.estaActiva() &&
-        (ultimoEstadoFlujo.modoCerco === "CERRADO" || ultimoEstadoFlujo.modoCerco === "EDITANDO") &&
-        pasoGuiaUmbrales >= 3
-      ) {
-        pasoGuiaUmbrales = 0;
-        var pasoReinicio = construirPasoGuiaMonitoreo(ultimoEstadoFlujo);
-        guiaCtrl.alternarManual(pasoReinicio);
-        return;
-      }
-      guiaCtrl.alternarManual({
-        objetivo: btnEditarCerco || btnDibujarCerco,
-        etiquetaPaso: "Vigilancia activa",
-        titulo: "Cerco configurado y en monitoreo",
-        texto: "Puede reajustar los vértices con Editar Cerco o modificar la configuración de alertas en el panel derecho."
-      });
+      var pasos = construirListaPasosMonitoreo(ultimoEstadoFlujo);
+      if (!guiaCtrl.estaActiva()) { pasoManualMonitoreo = 0; pasoGuiaUmbrales = 0; }
+      guiaCtrl.alternarManual(construirPasoConControles(pasos, 0));
     });
   }
 
@@ -485,6 +470,16 @@
 
     if (data.tipo === "conexion_establecida") {
       umbralesCtrl.sincronizarAlConectar(data.umbrales_activos);
+      if (umbralesPendientesRestaurar) {
+        var uPend = umbralesPendientesRestaurar;
+        umbralesPendientesRestaurar = null;
+        var mapaNivel = { 1: "baja", 2: "media", 3: "alta" };
+        enviarMensajeWS({
+          tipo: "actualizar_umbrales",
+          tiempo_permanencia_seg: uPend.tiempo,
+          sensibilidad_trayectoria: mapaNivel[uPend.nivel] || "media"
+        });
+      }
       return;
     }
 
@@ -500,11 +495,12 @@
 
       badgeEstadoCamara.textContent = "Cámara RTSP conectada";
       badgeEstadoCamara.className = "badge-pill badge-pill-live";
-      btnIniciarCamara.textContent = "Detener Cámara";
+      btnIniciarCamara.textContent = "Desconectar";
       btnIniciarCamara.className = "btn btn-stop";
       btnIniciarCamara.disabled = false;
 
       cercoCtrl.habilitarAlConectar();
+      aplicarCercoPendienteSiExiste();
       umbralesCtrl.habilitarParaSesion();
       return;
     }
@@ -599,7 +595,7 @@
 
     badgeEstadoCamara.textContent = "Error en enlace";
     badgeEstadoCamara.className = "badge-pill badge-pill-error";
-    btnIniciarCamara.textContent = "Iniciar Cámara";
+    btnIniciarCamara.textContent = textoBotonIniciar();
     btnIniciarCamara.className = "btn btn-primary";
     btnIniciarCamara.disabled = false;
 
@@ -637,11 +633,12 @@
 
     badgeEstadoCamara.textContent = "Conectando cámara...";
     badgeEstadoCamara.className = "badge-pill";
-    btnIniciarCamara.disabled = true;
+    mostrarEstadoCargaCamara(true, "Conectando a la cámara...", "Activando la cámara local. Espere un momento.");
     actualizarGuiaMonitoreo({ conectando: true });
 
     function onStreamSuccess(stream) {
       mediaStream = stream;
+      mostrarEstadoCargaCamara(false);
       if (rtspImgElement) { rtspImgElement.classList.add("hidden"); }
       videoElement.srcObject = stream;
       videoElement.classList.remove("hidden");
@@ -654,20 +651,23 @@
 
       badgeEstadoCamara.textContent = "Cámara conectada";
       badgeEstadoCamara.className = "badge-pill badge-pill-live";
-      btnIniciarCamara.textContent = "Detener Cámara";
+      btnIniciarCamara.textContent = "Desconectar";
       btnIniciarCamara.className = "btn btn-stop";
       btnIniciarCamara.disabled = false;
 
       cercoCtrl.habilitarAlConectar();
+      aplicarCercoPendienteSiExiste();
       conectarWebSocket(function () {
         enviarMensajeWS({ tipo: "camara_estado", estado: "conectada" });
+        cercoCtrl.sincronizarConServidorSiCerrado();
       });
       iniciarBucleDeteccionCPU();
     }
 
     function onStreamError(error) {
+      mostrarEstadoCargaCamara(false);
       btnIniciarCamara.disabled = false;
-      btnIniciarCamara.textContent = "Iniciar Cámara";
+      btnIniciarCamara.textContent = "Conectar Cámara";
       btnIniciarCamara.className = "btn btn-primary";
       actualizarGuiaMonitoreo({ camaraActiva: false, modoCerco: "INACTIVO", vertices: 0 });
 
@@ -757,7 +757,7 @@
 
     badgeEstadoCamara.textContent = "Cámara desconectada";
     badgeEstadoCamara.className = "badge-pill";
-    btnIniciarCamara.textContent = "Iniciar Cámara";
+    btnIniciarCamara.textContent = textoBotonIniciar();
     btnIniciarCamara.className = "btn btn-primary";
     btnIniciarCamara.disabled = false;
 
@@ -771,8 +771,40 @@
     desconectarWebSocket();
   }
 
-  function cambiarOrigenCamara(nuevoOrigen) {
+  function capturarSnapshotActual() {
+    return {
+      usuario: usuarioActual || "",
+      origen: origenSeleccionado,
+      rtspUrl: inputRtspUrl ? inputRtspUrl.value.trim() : "",
+      camaraActiva: estaCamaraActiva() || rtspConectando,
+      cerco: cercoCtrl.obtenerSnapshot ? cercoCtrl.obtenerSnapshot() : null,
+      umbralTiempo: inputUmbralTiempo ? Number(inputUmbralTiempo.value) : 15,
+      umbralNivel: inputUmbralTrayectoria ? Number(inputUmbralTrayectoria.value) : 2
+    };
+  }
+
+  function aplicarSnapshotGuardado(saved) {
+    if (!saved) { return false; }
+    if (saved.origen === "rtsp" && inputRtspUrl && saved.rtspUrl) { inputRtspUrl.value = saved.rtspUrl; }
+    if (saved.umbralTiempo && saved.umbralNivel) {
+      umbralesPendientesRestaurar = { tiempo: Number(saved.umbralTiempo) || 15, nivel: Number(saved.umbralNivel) || 2 };
+      if (inputUmbralTiempo) { inputUmbralTiempo.value = String(umbralesPendientesRestaurar.tiempo); }
+      if (inputUmbralTrayectoria) { inputUmbralTrayectoria.value = String(umbralesPendientesRestaurar.nivel); }
+    }
+    cercoPendienteRestaurar = (saved.cerco && Array.isArray(saved.cerco.vertices) && saved.cerco.vertices.length > 0) ? saved.cerco : null;
+    if (saved.camaraActiva) {
+      mostrarEstadoCargaCamara(true, "Restaurando monitoreo...", "Reconectando la cámara y recuperando su configuración.");
+      if (origenSeleccionado === "rtsp" && inputRtspUrl && inputRtspUrl.value.trim()) { iniciarCamaraRtsp(); return true; }
+      if (origenSeleccionado === "local") { iniciarCamaraLocal(); return true; }
+    }
+    return false;
+  }
+
+  function cambiarOrigenCamara(nuevoOrigen, omitirPersistencia) {
     if (origenSeleccionado === nuevoOrigen) { return; }
+    if (!omitirPersistencia && VI.saveMonitoreoModeState) {
+      VI.saveMonitoreoModeState(origenSeleccionado, capturarSnapshotActual());
+    }
     if (estaCamaraActiva() || rtspConectando) {
       detenerCamaraActiva();
     }
@@ -794,13 +826,17 @@
     }
     if (placeholderText) {
       placeholderText.textContent = esRtsp
-        ? "Ingrese el enlace RTSP/IP arriba y presione Iniciar Cámara."
-        : "Presione Iniciar Cámara para conectar la transmisión en vivo.";
+        ? "Ingrese el enlace RTSP/IP arriba y presione Conectar Cámara."
+        : "Presione Conectar Cámara para conectar la transmisión en vivo.";
     }
-    if (esRtsp && inputRtspUrl) {
-      inputRtspUrl.focus();
+    btnIniciarCamara.textContent = textoBotonIniciar();
+    var restaurado = (!omitirPersistencia && VI.loadMonitoreoModeState)
+      ? aplicarSnapshotGuardado(VI.loadMonitoreoModeState(nuevoOrigen, usuarioActual))
+      : false;
+    if (!restaurado) {
+      if (esRtsp && inputRtspUrl) { inputRtspUrl.focus(); }
+      actualizarGuiaMonitoreo({ camaraActiva: estaCamaraActiva(), modoCerco: "INACTIVO", vertices: 0 });
     }
-    actualizarGuiaMonitoreo({ camaraActiva: estaCamaraActiva(), modoCerco: "INACTIVO", vertices: 0 });
   }
 
   // ---------------------------------------------------------------------------
@@ -827,8 +863,38 @@
     });
   }
 
+  function guardarEstadoAntesDeNavegar() {
+    var snap = capturarSnapshotActual();
+    if (VI.saveMonitoreoState) { VI.saveMonitoreoState(snap); }
+    if (VI.saveMonitoreoModeState) { VI.saveMonitoreoModeState(origenSeleccionado, snap); }
+  }
+
+  function aplicarCercoPendienteSiExiste() {
+    if (!cercoPendienteRestaurar || !cercoCtrl.restaurarSnapshot) { return; }
+    var snap = cercoPendienteRestaurar;
+    cercoPendienteRestaurar = null;
+    cercoCtrl.restaurarSnapshot(snap);
+  }
+
+  function restaurarEstadoMonitoreo(usuario) {
+    if (estadoMonitoreoRestaurado || !VI.loadMonitoreoState) { return; }
+    estadoMonitoreoRestaurado = true;
+    var alertasRestauradas = alertasCtrl && alertasCtrl.restaurarAlertasSesion
+      ? alertasCtrl.restaurarAlertasSesion()
+      : 0;
+    if (alertasRestauradas > 0) {
+      actualizarMetricasDOM({ peatones: 0, alertas: alertasRestauradas });
+    }
+    var saved = VI.loadMonitoreoState(usuario);
+    if (!saved) { return; }
+    if (saved.origen === "rtsp") { cambiarOrigenCamara("rtsp", true); }
+    aplicarSnapshotGuardado(saved);
+  }
+
   btnIniciarCamara.addEventListener("click", function () {
     if (estaCamaraActiva() || rtspConectando) {
+      if (VI.clearMonitoreoModeState) { VI.clearMonitoreoModeState(origenSeleccionado); }
+      if (VI.saveMonitoreoState) { VI.saveMonitoreoState({ usuario: usuarioActual || "", origen: origenSeleccionado, camaraActiva: false }); }
       detenerCamaraActiva();
       return;
     }
@@ -843,6 +909,7 @@
   if (tabEvaluacion) {
     tabEvaluacion.addEventListener("click", function () {
       navegandoInternamente = true;
+      guardarEstadoAntesDeNavegar();
       detenerCamaraActiva();
       window.location.href = "/evaluacion";
     });
@@ -852,6 +919,7 @@
   if (tabHistorial) {
     tabHistorial.addEventListener("click", function () {
       navegandoInternamente = true;
+      guardarEstadoAntesDeNavegar();
       detenerCamaraActiva();
       window.location.href = "/historial";
     });
@@ -878,5 +946,9 @@
       .then(function () { window.location.replace("/login"); });
   });
 
+  var estadoPrevio = VI.loadMonitoreoState ? VI.loadMonitoreoState("") : null;
+  if (estadoPrevio && estadoPrevio.camaraActiva) {
+    mostrarEstadoCargaCamara(true, "Restaurando monitoreo...", "Reconectando la cámara y recuperando su configuración.");
+  }
   actualizarGuiaMonitoreo({ camaraActiva: estaCamaraActiva(), modoCerco: "INACTIVO", vertices: 0 });
 })();

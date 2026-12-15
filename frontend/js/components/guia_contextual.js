@@ -62,9 +62,14 @@
     var footerEl = document.createElement("div");
     footerEl.className = "guia-coach-footer hidden";
 
+    var btnAnterior = document.createElement("button");
+    btnAnterior.type = "button";
+    btnAnterior.className = "guia-coach-btn-prev hidden";
+    footerEl.appendChild(btnAnterior);
+
     var btnAccion = document.createElement("button");
     btnAccion.type = "button";
-    btnAccion.className = "guia-coach-btn";
+    btnAccion.className = "guia-coach-btn hidden";
     footerEl.appendChild(btnAccion);
 
     var flechaEl = document.createElement("span");
@@ -207,12 +212,21 @@
       badgePaso.textContent = config.etiquetaPaso || "Guía";
       tituloEl.textContent = config.titulo || "";
       textoEl.textContent = config.texto || "";
-      if (config.accionTexto && typeof config.onAccion === "function") {
-        btnAccion.textContent = config.accionTexto;
-        footerEl.classList.remove("hidden");
+      var tienePrev = Boolean(config.anteriorTexto && typeof config.onAnterior === "function");
+      var tieneNext = Boolean(config.accionTexto && typeof config.onAccion === "function");
+      if (tienePrev) {
+        btnAnterior.textContent = config.anteriorTexto;
+        btnAnterior.classList.remove("hidden");
       } else {
-        footerEl.classList.add("hidden");
+        btnAnterior.classList.add("hidden");
       }
+      if (tieneNext) {
+        btnAccion.textContent = config.accionTexto;
+        btnAccion.classList.remove("hidden");
+      } else {
+        btnAccion.classList.add("hidden");
+      }
+      footerEl.classList.toggle("hidden", !(tienePrev || tieneNext));
       nodo.setAttribute("aria-hidden", "false");
       nodo.className = "guia-coach guia-coach-visible"
         + (config.posicion === "dentro-arriba" ? " guia-coach-canvas" : " guia-coach-arriba");
@@ -259,6 +273,11 @@
     }
 
     btnCerrar.addEventListener("click", function () { cerrarYRegistrar(false); });
+    btnAnterior.addEventListener("click", function () {
+      if (pasoActual && typeof pasoActual.onAnterior === "function") {
+        pasoActual.onAnterior();
+      }
+    });
     btnAccion.addEventListener("click", function () {
       if (pasoActual && typeof pasoActual.onAccion === "function") {
         pasoActual.onAccion();

@@ -17,6 +17,57 @@
     return Math.abs(suma) * 50.0;
   }
 
+  function orientacion2D(p, q, r) {
+    return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  }
+
+  function puntoEnSegmento(p, q, r) {
+    var eps = 1e-9;
+    return q.x >= Math.min(p.x, r.x) - eps && q.x <= Math.max(p.x, r.x) + eps
+      && q.y >= Math.min(p.y, r.y) - eps && q.y <= Math.max(p.y, r.y) + eps;
+  }
+
+  function segmentosSeCruzan(p1, p2, p3, p4) {
+    var eps = 1e-9;
+    var o1 = orientacion2D(p1, p2, p3);
+    var o2 = orientacion2D(p1, p2, p4);
+    var o3 = orientacion2D(p3, p4, p1);
+    var o4 = orientacion2D(p3, p4, p2);
+    if (((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) &&
+        ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))) {
+      return true;
+    }
+    if (Math.abs(o1) <= eps && puntoEnSegmento(p1, p3, p2)) { return true; }
+    if (Math.abs(o2) <= eps && puntoEnSegmento(p1, p4, p2)) { return true; }
+    if (Math.abs(o3) <= eps && puntoEnSegmento(p3, p1, p4)) { return true; }
+    if (Math.abs(o4) <= eps && puntoEnSegmento(p3, p2, p4)) { return true; }
+    return false;
+  }
+
+  function validarGeometriaPoligono(pts) {
+    if (!pts || pts.length < 4) {
+      return "Se requieren al menos 4 vértices para cerrar el cerco.";
+    }
+    var n = pts.length;
+    for (var i = 0; i < n; i++) {
+      var p1 = pts[i];
+      var p2 = pts[(i + 1) % n];
+      if (Math.abs(p1.x - p2.x) < 1e-5 && Math.abs(p1.y - p2.y) < 1e-5) {
+        return "El cerco contiene vértices duplicados. Separe los puntos.";
+      }
+      for (var j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) { continue; }
+        if (segmentosSeCruzan(p1, p2, pts[j], pts[(j + 1) % n])) {
+          return "El cerco no puede tener líneas cruzadas. Reacomode los vértices para formar un polígono válido.";
+        }
+      }
+    }
+    if (calcularAreaShoelace(pts) < 0.5) {
+      return "El cerco trazado tiene un área demasiado pequeña o puntos alineados. Amplíe la zona vigilada.";
+    }
+    return "";
+  }
+
   function dibujarCajasDeteccion(ctx, w, h, cajas) {
     for (var k = 0; k < cajas.length; k++) {
       var det = cajas[k];
@@ -115,6 +166,10 @@
     var vertices = [];
     var cajasActivas = [];
     var arrastrandoIdx = null;
+    var verticePrevioArrastre = null;
+    var verticeTecladoIdx = 0;
+    var cursorTeclado = { x: 0.5, y: 0.5 };
+    var cursorTecladoActivo = false;
     var estadoVisualCerco = "verde";
 
     // Paleta semántica (verde/amarillo/rojo) y renderizado completo del lienzo HTML5 Canvas
@@ -168,13 +223,53 @@
       cercoEstadoBadge.textContent = paleta.etiqueta;
     }
 
+    function dibujarMiraTeclado(w, h) {
+      if (modoCerco !== "DIBUJANDO" || !cursorTecladoActivo) { return; }
+      var cx = cursorTeclado.x * w;
+      var cy = cursorTeclado.y * h;
+      ctx.save();
+      if (vertices.length > 0) {
+        var ult = vertices[vertices.length - 1];
+        ctx.beginPath();
+        ctx.setLineDash([5, 5]);
+        ctx.moveTo(ult.x * w, ult.y * h);
+        ctx.lineTo(cx, cy);
+        ctx.strokeStyle = "rgba(245, 78, 0, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy);
+      ctx.lineTo(cx + 12, cy);
+      ctx.moveTo(cx, cy - 12);
+      ctx.lineTo(cx, cy + 12);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = "#f54e00";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "#f54e00";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function renderizarLienzo() {
       if (!ctx || !canvasElement) { return; }
       ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
-      if (vertices.length === 0) { return; }
-
       var w = canvasElement.width;
       var h = canvasElement.height;
+      if (vertices.length === 0) {
+        dibujarMiraTeclado(w, h);
+        return;
+      }
+
       var paleta = obtenerColoresEstado();
 
       ctx.beginPath();
@@ -189,25 +284,33 @@
         ctx.fill();
       }
 
-      ctx.strokeStyle = paleta.trazo;
-      ctx.lineWidth = paleta.grosor;
+      // Halo oscuro de contraste WCAG sobre escenas muy claras + patrón de línea por estado
+      ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
+      ctx.setLineDash(estadoVisualCerco === "amarillo" ? [8, 5] : []);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.lineWidth = paleta.grosor + 2;
       ctx.stroke();
+      ctx.strokeStyle = paleta.trazo;
+      ctx.lineWidth = paleta.grosor;
+      ctx.stroke();
+      ctx.restore();
 
       for (var j = 0; j < vertices.length; j++) {
         var vx = vertices[j].x * w;
         var vy = vertices[j].y * h;
         var esCierre = (j === 0 && modoCerco === "DIBUJANDO" && vertices.length >= 4);
+        var esFocoTeclado = (modoCerco === "EDITANDO" && j === verticeTecladoIdx);
 
         ctx.beginPath();
-        ctx.arc(vx, vy, (modoCerco === "EDITANDO") ? 7 : 5, 0, Math.PI * 2);
+        ctx.arc(vx, vy, (modoCerco === "EDITANDO") ? (esFocoTeclado ? 8.5 : 7) : 5, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
         ctx.fill();
-        ctx.strokeStyle = esCierre
+        ctx.strokeStyle = (esCierre || esFocoTeclado)
           ? "#f54e00"
           : (modoCerco === "CERRADO" ? paleta.trazo : "#26251e");
-        ctx.lineWidth = esCierre ? 3 : 2;
+        ctx.lineWidth = (esCierre || esFocoTeclado) ? 3 : 2;
         ctx.stroke();
 
         if (modoCerco === "DIBUJANDO" || modoCerco === "EDITANDO") {
@@ -220,6 +323,7 @@
       if ((modoCerco === "CERRADO" || modoCerco === "EDITANDO") && cajasActivas.length > 0) {
         dibujarCajasDeteccion(ctx, w, h, cajasActivas);
       }
+      dibujarMiraTeclado(w, h);
     }
 
     // Conversión de coordenadas del mouse, cierre del polígono [4..6] y limpieza en memoria
@@ -292,10 +396,10 @@
     }
 
     function cerrarPoligonoCerco() {
-      if (vertices.length < 4) {
-        if (cercoStatusHint) {
-          cercoStatusHint.textContent = "Se requieren al menos 4 vértices para cerrar el cerco. Haga clic sobre el video para añadir puntos.";
-        }
+      var errGeo = validarGeometriaPoligono(vertices);
+      if (errGeo) {
+        if (cercoStatusHint) { cercoStatusHint.textContent = errGeo; }
+        if (window.VI && window.VI.showToast) { window.VI.showToast(errGeo, "error", 4500); }
         return;
       }
 
@@ -383,15 +487,18 @@
         if (btnLimpiarCerco) { btnLimpiarCerco.disabled = false; }
 
         canvasElement.className = "stage-canvas cursor-draw";
+        cursorTeclado = { x: 0.5, y: 0.5 };
+        cursorTecladoActivo = false;
         if (cercoVerticesBadge) {
           cercoVerticesBadge.classList.remove("hidden");
           cercoVerticesBadge.textContent = "0 / 6 vértices";
         }
         if (cercoStatusHint) {
-          cercoStatusHint.textContent = "Haga clic para colocar de 4 a 6 vértices.";
+          cercoStatusHint.textContent = "Haga clic o use las flechas y Espacio para colocar de 4 a 6 vértices.";
         }
         actualizarAriaCanvas();
         renderizarLienzo();
+        if (canvasElement && canvasElement.focus) { canvasElement.focus(); }
       });
     }
 
@@ -408,8 +515,9 @@
             setEditarLabel("Finalizar");
             canvasElement.className = "stage-canvas cursor-edit";
             if (cercoStatusHint) {
-              cercoStatusHint.textContent = "Arrastre cualquier vértice con el puntero para ajustar la zona y presione Finalizar.";
+              cercoStatusHint.textContent = "Arrastre cualquier vértice o use Tab y flechas para ajustar la zona y presione Finalizar.";
             }
+            if (canvasElement && canvasElement.focus) { canvasElement.focus(); }
           } else if (modoCerco === "EDITANDO") {
             modoCerco = "CERRADO";
             btnEditarCerco.classList.remove("btn-active-tool");
@@ -431,17 +539,14 @@
     }
 
     if (canvasElement) {
-      canvasElement.addEventListener("click", function (event) {
-        if (modoCerco !== "DIBUJANDO") { return; }
-        var pt = obtenerPuntoCanvas(event);
-
-        if (vertices.length >= 4 && encontrarVerticeCercano(pt, 22) === 0) {
+      function agregarVerticeDibujo(pt, permitirCierrePorCercania) {
+        if (permitirCierrePorCercania && vertices.length >= 4 && encontrarVerticeCercano(pt, 22) === 0) {
           cerrarPoligonoCerco();
           return;
         }
         if (vertices.length >= 6) {
           if (cercoStatusHint) {
-            cercoStatusHint.textContent = "Alcanzó el máximo de 6 vértices. Presione Cerrar Cerco o haga clic en el punto 1.";
+            cercoStatusHint.textContent = "Alcanzó el máximo de 6 vértices. Presione Cerrar Cerco o Enter.";
           }
           return;
         }
@@ -452,10 +557,10 @@
         if (vertices.length >= 4) {
           if (btnCerrarCerco) { btnCerrarCerco.disabled = false; }
           if (cercoStatusHint) {
-            cercoStatusHint.textContent = "Puede presionar 'Cerrar Cerco' (o Enter) o colocar hasta 6 puntos.";
+            cercoStatusHint.textContent = "Vértice " + vertices.length + " colocado. Presione Cerrar Cerco o Enter, o agregue hasta 6 puntos.";
           }
         } else if (cercoStatusHint) {
-          cercoStatusHint.textContent = "Vértice " + vertices.length + " colocado (mínimo 4; Backspace deshace).";
+          cercoStatusHint.textContent = "Vértice " + vertices.length + " colocado. Mínimo 4; Backspace deshace.";
         }
 
         if (vertices.length === 6) {
@@ -464,12 +569,34 @@
         }
         actualizarAriaCanvas();
         renderizarLienzo();
+      }
+
+      canvasElement.addEventListener("click", function (event) {
+        if (modoCerco !== "DIBUJANDO") { return; }
+        cursorTecladoActivo = false;
+        agregarVerticeDibujo(obtenerPuntoCanvas(event), true);
       });
 
       // Atajos de teclado accesibles sobre el lienzo del cerco (WCAG 2.1.1 / Nielsen #3 y #7)
       canvasElement.addEventListener("keydown", function (ev) {
         if (modoCerco === "DIBUJANDO") {
-          if ((ev.key === "Backspace" || ev.key === "Delete") && vertices.length > 0) {
+          if (ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+            ev.preventDefault();
+            cursorTecladoActivo = true;
+            var pasoDib = ev.shiftKey ? 0.05 : 0.02;
+            cursorTeclado = {
+              x: Math.max(0.02, Math.min(0.98, cursorTeclado.x + (ev.key === "ArrowRight" ? pasoDib : (ev.key === "ArrowLeft" ? -pasoDib : 0)))),
+              y: Math.max(0.02, Math.min(0.98, cursorTeclado.y + (ev.key === "ArrowDown" ? pasoDib : (ev.key === "ArrowUp" ? -pasoDib : 0))))
+            };
+            if (cercoStatusHint) {
+              cercoStatusHint.textContent = "Mira en " + Math.round(cursorTeclado.x * 100) + "% horizontal, " + Math.round(cursorTeclado.y * 100) + "% vertical. Presione Espacio para colocar vértice.";
+            }
+            renderizarLienzo();
+          } else if (ev.key === " " || ev.code === "Space") {
+            ev.preventDefault();
+            cursorTecladoActivo = true;
+            agregarVerticeDibujo({ x: cursorTeclado.x, y: cursorTeclado.y }, false);
+          } else if ((ev.key === "Backspace" || ev.key === "Delete") && vertices.length > 0) {
             ev.preventDefault();
             vertices.pop();
             if (cercoVerticesBadge) { cercoVerticesBadge.textContent = vertices.length + " / 6 vértices"; }
@@ -477,33 +604,74 @@
             if (cercoStatusHint) {
               cercoStatusHint.textContent = vertices.length > 0
                 ? ("Último vértice deshecho. Quedan " + vertices.length + " de 6 vértices.")
-                : "Sin vértices marcados. Haga clic sobre el video para trazar de 4 a 6 puntos.";
+                : "Sin vértices marcados. Haga clic o use las flechas y Espacio para trazar de 4 a 6 puntos.";
             }
             actualizarAriaCanvas();
             renderizarLienzo();
           } else if (ev.key === "Enter" && vertices.length >= 4) {
             ev.preventDefault();
+            cursorTecladoActivo = false;
             cerrarPoligonoCerco();
           } else if (ev.key === "Escape") {
             ev.preventDefault();
+            cursorTecladoActivo = false;
             limpiar(false);
           }
-        } else if (modoCerco === "EDITANDO" && ev.key === "Escape") {
-          ev.preventDefault();
-          if (btnEditarCerco) { btnEditarCerco.click(); }
+        } else if (modoCerco === "EDITANDO") {
+          if (ev.key === "Escape") {
+            ev.preventDefault();
+            if (btnEditarCerco) { btnEditarCerco.click(); }
+          } else if (ev.key === "Tab" && vertices.length >= 4) {
+            ev.preventDefault();
+            verticeTecladoIdx = (verticeTecladoIdx + (ev.shiftKey ? vertices.length - 1 : 1)) % vertices.length;
+            renderizarLienzo();
+          } else if (
+            vertices.length >= 4 &&
+            (ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight")
+          ) {
+            ev.preventDefault();
+            var idxK = Math.max(0, Math.min(vertices.length - 1, verticeTecladoIdx));
+            var paso = ev.shiftKey ? 0.04 : 0.015;
+            var dx = ev.key === "ArrowRight" ? paso : (ev.key === "ArrowLeft" ? -paso : 0);
+            var dy = ev.key === "ArrowDown" ? paso : (ev.key === "ArrowUp" ? -paso : 0);
+            var previo = { x: vertices[idxK].x, y: vertices[idxK].y };
+            vertices[idxK] = {
+              x: Math.max(0.0, Math.min(1.0, previo.x + dx)),
+              y: Math.max(0.0, Math.min(1.0, previo.y + dy))
+            };
+            var errTecla = validarGeometriaPoligono(vertices);
+            if (errTecla) {
+              vertices[idxK] = previo;
+              if (window.VI && window.VI.showToast) { window.VI.showToast(errTecla, "error", 3500); }
+            } else {
+              alActualizarArea(calcularAreaShoelace(vertices));
+              enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
+            }
+            renderizarLienzo();
+          }
         }
       });
 
-      canvasElement.addEventListener("mousedown", function (event) {
+      canvasElement.addEventListener("pointerdown", function (event) {
         if (modoCerco !== "EDITANDO") { return; }
-        var idx = encontrarVerticeCercano(obtenerPuntoCanvas(event), 16);
+        var idx = encontrarVerticeCercano(obtenerPuntoCanvas(event), 18);
         if (idx !== -1) {
           arrastrandoIdx = idx;
+          verticeTecladoIdx = idx;
+          verticePrevioArrastre = { x: vertices[idx].x, y: vertices[idx].y };
+          if (canvasElement.setPointerCapture) {
+            try { canvasElement.setPointerCapture(event.pointerId); } catch (e) { /* ignorado */ }
+          }
           canvasElement.className = "stage-canvas cursor-dragging";
         }
       });
 
-      canvasElement.addEventListener("mousemove", function (event) {
+      canvasElement.addEventListener("pointermove", function (event) {
+        if (modoCerco === "DIBUJANDO" && cursorTecladoActivo) {
+          cursorTecladoActivo = false;
+          renderizarLienzo();
+          return;
+        }
         if (modoCerco === "EDITANDO" && arrastrandoIdx !== null) {
           vertices[arrastrandoIdx] = obtenerPuntoCanvas(event);
           alActualizarArea(calcularAreaShoelace(vertices));
@@ -511,16 +679,29 @@
         }
       });
 
-      function finalizarArrastre() {
+      function finalizarArrastre(event) {
         if (modoCerco === "EDITANDO" && arrastrandoIdx !== null) {
+          var idxSoltado = arrastrandoIdx;
+          if (canvasElement.releasePointerCapture && event && event.pointerId !== undefined) {
+            try { canvasElement.releasePointerCapture(event.pointerId); } catch (e) { /* ignorado */ }
+          }
+          var errDrag = validarGeometriaPoligono(vertices);
+          if (errDrag && verticePrevioArrastre) {
+            vertices[idxSoltado] = verticePrevioArrastre;
+            alActualizarArea(calcularAreaShoelace(vertices));
+            if (window.VI && window.VI.showToast) { window.VI.showToast(errDrag, "error", 4000); }
+            renderizarLienzo();
+          } else {
+            enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
+          }
           arrastrandoIdx = null;
+          verticePrevioArrastre = null;
           canvasElement.className = "stage-canvas cursor-edit";
-          enviarMensajeWS({ tipo: "cerco_actualizado", vertices: vertices });
         }
       }
 
-      canvasElement.addEventListener("mouseup", finalizarArrastre);
-      canvasElement.addEventListener("mouseleave", finalizarArrastre);
+      canvasElement.addEventListener("pointerup", finalizarArrastre);
+      canvasElement.addEventListener("pointercancel", finalizarArrastre);
     }
 
     window.addEventListener("resize", sincronizarDimensiones);
@@ -553,6 +734,36 @@
       },
       obtenerEstadoActual: function () {
         return estadoVisualCerco;
+      },
+      obtenerSnapshot: function () {
+        return {
+          modoCerco: modoCerco === "EDITANDO" ? "CERRADO" : modoCerco,
+          vertices: vertices.map(function (pt) { return { x: pt.x, y: pt.y }; })
+        };
+      },
+      restaurarSnapshot: function (snap) {
+        if (!snap || !Array.isArray(snap.vertices) || snap.vertices.length === 0) { return; }
+        vertices = snap.vertices.slice(0, 6).map(function (pt) {
+          return { x: Number(pt.x) || 0, y: Number(pt.y) || 0 };
+        });
+        if (cercoVerticesBadge) {
+          cercoVerticesBadge.textContent = vertices.length + " / 6 vértices";
+          cercoVerticesBadge.classList.remove("hidden");
+        }
+        if (snap.modoCerco === "CERRADO" && vertices.length >= 4) {
+          cerrarPoligonoCerco();
+          return;
+        }
+        modoCerco = "DIBUJANDO";
+        if (canvasElement) { canvasElement.className = "stage-canvas cursor-draw"; }
+        if (btnDibujarCerco) {
+          btnDibujarCerco.classList.add("btn-active-tool");
+          btnDibujarCerco.setAttribute("aria-pressed", "true");
+        }
+        if (btnCerrarCerco) { btnCerrarCerco.disabled = vertices.length < 4; }
+        if (btnLimpiarCerco) { btnLimpiarCerco.disabled = false; }
+        actualizarAriaCanvas();
+        renderizarLienzo();
       },
       actualizarDetecciones: function (nuevasCajas, nuevoEstado) {
         cajasActivas = Array.isArray(nuevasCajas) ? nuevasCajas : [];

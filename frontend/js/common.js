@@ -58,6 +58,62 @@
   /* ---- Sesión: solo sessionStorage ---- */
 
   var GUIA_SESSION_PREFIX = "vi_guia_finalizada_";
+  var MONITOREO_STATE_KEY = "vi_monitoreo_estado";
+  var MONITOREO_MODO_PREFIX = "vi_monitoreo_modo_";
+
+  function saveMonitoreoState(state) {
+    try {
+      window.sessionStorage.setItem(MONITOREO_STATE_KEY, JSON.stringify(state || {}));
+    } catch (e) { /* ignorado */ }
+  }
+
+  function loadMonitoreoState(usuario) {
+    try {
+      var raw = window.sessionStorage.getItem(MONITOREO_STATE_KEY);
+      if (!raw) { return null; }
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") { return null; }
+      if (parsed.usuario && usuario && parsed.usuario !== usuario) { return null; }
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveMonitoreoModeState(modo, state) {
+    if (!modo) { return; }
+    try {
+      window.sessionStorage.setItem(MONITOREO_MODO_PREFIX + modo, JSON.stringify(state || {}));
+    } catch (e) { /* ignorado */ }
+  }
+
+  function loadMonitoreoModeState(modo, usuario) {
+    if (!modo) { return null; }
+    try {
+      var raw = window.sessionStorage.getItem(MONITOREO_MODO_PREFIX + modo);
+      if (!raw) { return null; }
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") { return null; }
+      if (parsed.usuario && usuario && parsed.usuario !== usuario) { return null; }
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearMonitoreoModeState(modo) {
+    if (!modo) { return; }
+    try { window.sessionStorage.removeItem(MONITOREO_MODO_PREFIX + modo); } catch (e) { /* ignorado */ }
+  }
+
+  function clearMonitoreoState() {
+    try {
+      window.sessionStorage.removeItem(MONITOREO_STATE_KEY);
+      window.sessionStorage.removeItem(MONITOREO_MODO_PREFIX + "local");
+      window.sessionStorage.removeItem(MONITOREO_MODO_PREFIX + "rtsp");
+      window.sessionStorage.removeItem("vi_alertas_sesion");
+    } catch (e) { /* ignorado */ }
+  }
 
   function clearGuideSessionFlags() {
     try {
@@ -103,11 +159,13 @@
   function setToken(token) {
     clearGuideSessionFlags();
     clearEvaluacionDraft();
+    clearMonitoreoState();
     try { window.sessionStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignorado */ }
   }
   function clearToken() {
     clearGuideSessionFlags();
     clearEvaluacionDraft();
+    clearMonitoreoState();
     try { window.sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignorado */ }
   }
 
@@ -328,7 +386,30 @@
     return null;
   }
 
+  function unlinkTooltipDescribedBy(el) {
+    if (!el || !el.getAttribute) { return; }
+    var actual = (el.getAttribute("aria-describedby") || "").trim();
+    if (!actual) { return; }
+    var tokens = actual.split(/\s+/).filter(function (id) { return id && id !== "vi-global-tooltip"; });
+    if (tokens.length > 0) {
+      el.setAttribute("aria-describedby", tokens.join(" "));
+    } else {
+      el.removeAttribute("aria-describedby");
+    }
+  }
+
+  function linkTooltipDescribedBy(el) {
+    if (!el || !el.getAttribute) { return; }
+    var actual = (el.getAttribute("aria-describedby") || "").trim();
+    var tokens = actual ? actual.split(/\s+/) : [];
+    if (tokens.indexOf("vi-global-tooltip") === -1) {
+      tokens.push("vi-global-tooltip");
+      el.setAttribute("aria-describedby", tokens.join(" "));
+    }
+  }
+
   function hideTooltip() {
+    if (tooltipTarget) { unlinkTooltipDescribedBy(tooltipTarget); }
     tooltipTarget = null;
     if (!tooltipNode) { return; }
     tooltipNode.className = "vi-tooltip";
@@ -338,7 +419,11 @@
   function showTooltip(info) {
     if (!info || !info.el || !info.text) { hideTooltip(); return; }
     var tip = ensureTooltipNode();
+    if (tooltipTarget && tooltipTarget !== info.el) {
+      unlinkTooltipDescribedBy(tooltipTarget);
+    }
     tooltipTarget = info.el;
+    linkTooltipDescribedBy(tooltipTarget);
     tip.textContent = info.text;
     tip.className = "vi-tooltip vi-tooltip-visible" + (info.isDisabled ? " vi-tooltip-disabled" : "");
     tip.setAttribute("aria-hidden", "false");
@@ -551,6 +636,12 @@
     clearToken: clearToken,
     setHeaderUser: setHeaderUser,
     etiquetaMotivoAlerta: etiquetaMotivoAlerta,
+    saveMonitoreoState: saveMonitoreoState,
+    loadMonitoreoState: loadMonitoreoState,
+    saveMonitoreoModeState: saveMonitoreoModeState,
+    loadMonitoreoModeState: loadMonitoreoModeState,
+    clearMonitoreoModeState: clearMonitoreoModeState,
+    clearMonitoreoState: clearMonitoreoState,
     postJson: postJson,
     byId: byId,
     showFieldError: showFieldError,

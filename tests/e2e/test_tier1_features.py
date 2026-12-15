@@ -570,7 +570,7 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
         "CÁMARA EN TIEMPO REAL",
         "Cámara desconectada",
         "Cámara en espera",
-        "Presione Iniciar Cámara para conectar la transmisión en vivo.",
+        "Presione Conectar Cámara para conectar la transmisión en vivo.",
         "Velocidad",
         "-- FPS",
         "Inferencia",
@@ -598,7 +598,7 @@ def test_t1_f7_monitoreo_html_wireframe_fig12(
         assert expected_snippet in text, f"Missing Fig 12 copy {expected_snippet!r}"
 
     btn_by_text = {b.get("text", ""): b for b in insp.buttons}
-    assert any("Iniciar Cámara" in k and "disabled" not in v for k, v in btn_by_text.items())
+    assert any("Conectar Cámara" in k and "disabled" not in v for k, v in btn_by_text.items())
     assert any("Dibujar Cerco" in k and "disabled" in v for k, v in btn_by_text.items())
     assert any("Limpiar Cerco" in k and "disabled" in v for k, v in btn_by_text.items())
     assert any("APLICAR CAMBIOS" in k.upper() and "disabled" in v for k, v in btn_by_text.items())

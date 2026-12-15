@@ -255,3 +255,50 @@
     min-height: 240px;
   }
 }
+
+/* Indicadores integrados de peatones y alertas en cabecera de Monitoreo */
+.panel-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.live-stats-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--rounded-pill);
+  background: var(--canvas);
+  border: 1px solid var(--hairline-strong);
+  font-size: 12px;
+  color: var(--body);
+}
+
+.live-stat-label {
+  font-weight: 500;
+}
+
+.live-stat-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.live-stat-pill-alert {
+  background: #fce8e6;
+  border-color: rgba(159, 27, 61, 0.35);
+  color: var(--badge-error-fg);
+}
+
+.live-stat-pill-alert .live-stat-val {
+  color: var(--badge-error-fg);
+}
