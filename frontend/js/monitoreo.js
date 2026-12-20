@@ -926,13 +926,13 @@
   }
 
   window.addEventListener("pagehide", function () {
-    detenerCamaraActiva();
-    if (navegandoInternamente) { return; }
-    var current = VI.getToken();
-    if (current) {
-      releaseSession(current);
-      VI.clearToken();
+    // Al recargar (F5) o navegar en la misma pestaña se detiene la cámara y se
+    // preserva el estado, sin revocar el JWT; la sesión solo se cierra al pulsar
+    // "Cerrar sesión" (#logout-button) o al expirar el token en el servidor.
+    if (!navegandoInternamente && VI.getToken()) {
+      guardarEstadoAntesDeNavegar();
     }
+    detenerCamaraActiva();
   });
 
   VI.byId("logout-button").addEventListener("click", function () {

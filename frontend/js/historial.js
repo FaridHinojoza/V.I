@@ -8,7 +8,6 @@
   var REGISTROS_POR_PAGINA = 10;
 
   var token = VI.getToken();
-  var navegandoInternamente = false;
   var todasLasAlertas = [];
   var alertasCargadas = [];
   var alertaSeleccionada = null;
@@ -192,6 +191,15 @@
       if (data && data.usuario) {
         usuarioActual = data.usuario;
         if (VI.setHeaderUser) { VI.setHeaderUser(data.usuario); }
+      }
+      if (data && data.fecha_creacion && calendarioCtrl && calendarioCtrl.establecerFechaMinima) {
+        var fechaCuenta = new Date(data.fecha_creacion);
+        if (!Number.isNaN(fechaCuenta.getTime())) {
+          var isoMin = String(fechaCuenta.getFullYear())
+            + "-" + dosDigitos(fechaCuenta.getMonth() + 1)
+            + "-" + dosDigitos(fechaCuenta.getDate());
+          calendarioCtrl.establecerFechaMinima(isoMin);
+        }
       }
       if (data && guiaCtrl && (data.mostrar_guia === true || !yaCompletoGuiaHistorial(data.usuario))) {
         mostrarPasoGuiaHistorial(0);
@@ -669,28 +677,16 @@
 
   if (tabMonitoreo) {
     tabMonitoreo.addEventListener("click", function () {
-      navegandoInternamente = true;
       window.location.href = "/monitoreo";
     });
   }
   if (tabEvaluacion) {
     tabEvaluacion.addEventListener("click", function () {
-      navegandoInternamente = true;
       window.location.href = "/evaluacion";
     });
   }
 
-  window.addEventListener("pagehide", function () {
-    if (navegandoInternamente) { return; }
-    var current = VI.getToken();
-    if (current) {
-      releaseSession(current);
-      VI.clearToken();
-    }
-  });
-
   VI.byId("logout-button").addEventListener("click", function () {
-    navegandoInternamente = true;
     var current = VI.getToken();
     VI.clearToken();
     if (!current) { window.location.replace("/login"); return; }

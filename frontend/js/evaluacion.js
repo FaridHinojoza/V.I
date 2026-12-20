@@ -6,7 +6,6 @@
   "use strict";
 
   var token = VI.getToken();
-  var navegandoInternamente = false;
   var archivoMp4 = null;
   var imagenBase = null;
   var imagenBaseDataUrl = "";
@@ -961,7 +960,6 @@
 
   if (tabMonitoreo) {
     tabMonitoreo.addEventListener("click", function () {
-      navegandoInternamente = true;
       window.location.href = "/monitoreo";
     });
   }
@@ -969,22 +967,11 @@
   var tabHistorial = VI.byId("tab-historial");
   if (tabHistorial) {
     tabHistorial.addEventListener("click", function () {
-      navegandoInternamente = true;
       window.location.href = "/historial";
     });
   }
 
-  window.addEventListener("pagehide", function () {
-    if (navegandoInternamente) { return; }
-    var current = VI.getToken();
-    if (current) {
-      releaseSession(current);
-      VI.clearToken();
-    }
-  });
-
   VI.byId("logout-button").addEventListener("click", function () {
-    navegandoInternamente = true;
     var current = VI.getToken();
     VI.clearToken();
     if (!current) { window.location.replace("/login"); return; }
