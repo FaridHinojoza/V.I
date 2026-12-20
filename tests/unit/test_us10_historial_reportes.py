@@ -372,3 +372,40 @@ def test_us10_generador_xlsx_ooxml_valido_escape_y_vacio() -> None:
             sheet_txt = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
             assert texto_esperado in sheet_txt
 
+
+def test_us10_verificar_sesion_expone_fecha_creacion_desde_object_id() -> None:
+    """Valida que /api/auth/verificar retorne fecha_creacion en ISO-8601 UTC desde _id."""
+    tok1 = _crear_token("vi")
+    tok2 = _crear_token("operador2")
+    repo = _FakeRepoHistorial(tok1, tok2)
+    esperada = datetime(2026, 12, 11, 15, 30, 0, tzinfo=timezone.utc)
+    repo.users["vi"]["_id"] = ObjectId.from_datetime(esperada)
+    repo.users["operador2"]["_id"] = "id_sin_timestamp"
+
+    client = _crear_cliente(repo)
+    res_ok = client.get("/api/auth/verificar", headers={"Authorization": f"Bearer {tok1}"})
+    assert res_ok.status_code == 200
+    body_ok = res_ok.json()
+    assert body_ok["valido"] is True
+    assert body_ok["fecha_creacion"] == esperada.isoformat()
+
+    res_none = client.get("/api/auth/verificar", headers={"Authorization": f"Bearer {tok2}"})
+    assert res_none.status_code == 200
+    assert res_none.json()["fecha_creacion"] is None
+
+
+def test_us10_calendario_valida_rango_sin_futuras_ni_anteriores_a_cuenta() -> None:
+    """Verifica el contrato de validación min/max del selector de fecha en Pantalla 7."""
+    root = Path(__file__).resolve().parents[2]
+    picker_js = (root / "frontend" / "js" / "components" / "calendario_picker.js").read_text(
+        encoding="utf-8"
+    )
+    historial_js = (root / "frontend" / "js" / "historial.js").read_text(encoding="utf-8")
+
+    assert "establecerFechaMinima" in picker_js
+    assert "motivoDeshabilitada" in picker_js
+    assert "cal-day-disabled" in picker_js
+    assert "data.fecha_creacion" in historial_js
+    assert "calendarioCtrl.establecerFechaMinima" in historial_js
+
+

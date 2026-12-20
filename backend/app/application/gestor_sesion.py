@@ -404,6 +404,30 @@ class GestorSesionUnica:
             return False
         return not bool(user_doc.get("guia_completada", False))
 
+    def obtenerFechaCreacion(self, usuario: str) -> Optional[str]:
+        """Obtiene la fecha de creación de la cuenta en formato ISO-8601 UTC.
+
+        Extrae ``generation_time`` del ``ObjectId`` embebido en ``_id`` sin
+        requerir columnas adicionales en la colección ``usuarios``.
+
+        Args:
+            usuario: Nombre de usuario autenticado.
+
+        Returns:
+            Cadena ISO-8601 en UTC o ``None`` si no está disponible.
+        """
+        if not isinstance(usuario, str) or not usuario.strip():
+            return None
+        user_doc = self._repositorio.validarCredencialesUnicas(usuario.strip())
+        if user_doc is None:
+            return None
+        gen_time = getattr(user_doc.get("_id"), "generation_time", None)
+        if not isinstance(gen_time, datetime):
+            return None
+        if gen_time.tzinfo is None:
+            gen_time = gen_time.replace(tzinfo=timezone.utc)
+        return gen_time.astimezone(timezone.utc).isoformat()
+
     def marcarGuiaCompletada(self, token: str) -> bool:
         """Valida la sesión activa y marca la guía como completada para el usuario."""
         usuario = self.verificarSesionUnicaActiva(token)

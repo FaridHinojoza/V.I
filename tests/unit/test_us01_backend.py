@@ -384,7 +384,11 @@ class TestUS01CP01Lifecycle:
             headers={"Authorization": f"Bearer {token_1}"},
         )
         assert verify_1.status_code == 200
-        assert verify_1.json() == {"valido": True, "usuario": "vi", "mostrar_guia": True}
+        body_1 = verify_1.json()
+        assert body_1["valido"] is True
+        assert body_1["usuario"] == "vi"
+        assert body_1["mostrar_guia"] is True
+        assert isinstance(body_1["fecha_creacion"], str) and body_1["fecha_creacion"]
 
         logout_resp = client.post(
             "/api/auth/logout",
@@ -540,7 +544,11 @@ class TestSessionEdgeCasesAndConcurrency:
         for endpoint in ("/api/auth/verificar", "/api/auth/verify"):
             ok = client.get(endpoint, headers={"Authorization": f"Bearer {token}"})
             assert ok.status_code == 200
-            assert ok.json() == {"valido": True, "usuario": "vi", "mostrar_guia": True}
+            body = ok.json()
+            assert body["valido"] is True
+            assert body["usuario"] == "vi"
+            assert body["mostrar_guia"] is True
+            assert isinstance(body["fecha_creacion"], str) and body["fecha_creacion"]
 
         now = datetime.now(timezone.utc)
         expired = jwt.encode(

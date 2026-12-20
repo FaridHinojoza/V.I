@@ -10,10 +10,26 @@
   ];
   var DIAS_SEM = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
 
+  var ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
   function pad2(n) { return n < 10 ? ("0" + n) : String(n); }
 
   function aIso(year, month, day) {
     return year + "-" + pad2(month + 1) + "-" + pad2(day);
+  }
+
+  function obtenerHoyIso() {
+    var ahora = new Date();
+    return aIso(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  }
+
+  function parsearAnioMes(iso) {
+    if (!iso || !ISO_DATE_RE.test(iso)) { return null; }
+    var p = iso.split("-");
+    return {
+      anio: parseInt(p[0], 10),
+      mes: Math.max(0, Math.min(11, parseInt(p[1], 10) - 1))
+    };
   }
 
   function formatearVisible(iso) {
@@ -29,13 +45,47 @@
     var inputOculto = opciones.inputOculto;
     var popover = opciones.popover;
     var onChange = opciones.onChange;
+    var bloquearFuturas = opciones.bloquearFuturas !== false;
 
     var hoy = new Date();
-    var hoyIso = aIso(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
     var vistaAnio = hoy.getFullYear();
     var vistaMes = hoy.getMonth();
     var valorIso = "";
+    var fechaMinIso = (opciones.fechaMin && ISO_DATE_RE.test(opciones.fechaMin)) ? opciones.fechaMin : "";
     var fechasConEventos = {};
+
+    function obtenerLimites() {
+      var hoyIso = obtenerHoyIso();
+      var maxIso = bloquearFuturas ? hoyIso : "";
+      var minIso = fechaMinIso;
+      if (minIso && maxIso && minIso > maxIso) {
+        minIso = maxIso;
+      }
+      return { hoyIso: hoyIso, minIso: minIso, maxIso: maxIso };
+    }
+
+    function motivoDeshabilitada(iso, limites) {
+      if (limites.maxIso && iso > limites.maxIso) {
+        return "No se pueden seleccionar fechas futuras.";
+      }
+      if (limites.minIso && iso < limites.minIso) {
+        return "Fecha anterior al registro de la cuenta.";
+      }
+      return "";
+    }
+
+    function acotarVistaALimites(limites) {
+      var minYM = parsearAnioMes(limites.minIso);
+      var maxYM = parsearAnioMes(limites.maxIso);
+      if (maxYM && (vistaAnio > maxYM.anio || (vistaAnio === maxYM.anio && vistaMes > maxYM.mes))) {
+        vistaAnio = maxYM.anio;
+        vistaMes = maxYM.mes;
+      }
+      if (minYM && (vistaAnio < minYM.anio || (vistaAnio === minYM.anio && vistaMes < minYM.mes))) {
+        vistaAnio = minYM.anio;
+        vistaMes = minYM.mes;
+      }
+    }
 
     function cerrar(devolverFoco) {
       if (!popover || !btnTrigger) { return; }
@@ -45,56 +95,76 @@
     }
 
     function establecerValor(nuevoIso, dispararEvento) {
-      valorIso = nuevoIso || "";
+      var limpio = (nuevoIso && ISO_DATE_RE.test(nuevoIso)) ? nuevoIso : "";
+      if (limpio && motivoDeshabilitada(limpio, obtenerLimites())) {
+        return;
+      }
+      valorIso = limpio;
       if (inputOculto) { inputOculto.value = valorIso; }
       if (labelTrigger) {
         labelTrigger.textContent = formatearVisible(valorIso);
         labelTrigger.classList.toggle("hist-date-placeholder", !valorIso);
       }
       if (valorIso) {
-        var p = valorIso.split("-");
-        if (p.length === 3) {
-          vistaAnio = parseInt(p[0], 10) || hoy.getFullYear();
-          vistaMes = Math.max(0, Math.min(11, (parseInt(p[1], 10) || 1) - 1));
+        var ym = parsearAnioMes(valorIso);
+        if (ym) {
+          vistaAnio = ym.anio;
+          vistaMes = ym.mes;
         }
       }
       if (dispararEvento && onChange) { onChange(valorIso); }
     }
 
-    function construirCeldaDia(year, month, day, otroMes) {
+    function construirCeldaDia(year, month, day, otroMes, limites) {
       var iso = aIso(year, month, day);
+      var motivoBloqueo = motivoDeshabilitada(iso, limites);
+      var deshabilitada = Boolean(motivoBloqueo);
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "cal-day";
       if (otroMes) { btn.classList.add("cal-day-outside"); }
-      if (iso === hoyIso) { btn.classList.add("cal-day-today"); }
-      if (iso === valorIso) {
+      if (iso === limites.hoyIso) { btn.classList.add("cal-day-today"); }
+      if (iso === valorIso && !deshabilitada) {
         btn.classList.add("cal-day-selected");
         btn.setAttribute("aria-pressed", "true");
       }
-      if (fechasConEventos[iso]) { btn.classList.add("cal-day-has-events"); }
+      if (fechasConEventos[iso] && !deshabilitada) { btn.classList.add("cal-day-has-events"); }
       btn.setAttribute("aria-label", day + " de " + MESES[month] + " de " + year);
 
       var num = document.createElement("span");
       num.textContent = String(day);
       btn.appendChild(num);
 
-      if (fechasConEventos[iso]) {
+      if (fechasConEventos[iso] && !deshabilitada) {
         var dot = document.createElement("span");
         dot.className = "cal-day-dot";
         dot.setAttribute("aria-hidden", "true");
         btn.appendChild(dot);
       }
 
-      btn.addEventListener("click", function () {
-        establecerValor(iso, true);
-        cerrar(true);
-      });
+      if (deshabilitada) {
+        btn.disabled = true;
+        btn.classList.add("cal-day-disabled");
+        btn.setAttribute("aria-disabled", "true");
+        btn.setAttribute("data-vi-tooltip-disabled", motivoBloqueo);
+      } else {
+        btn.addEventListener("click", function () {
+          establecerValor(iso, true);
+          cerrar(true);
+        });
+      }
       return btn;
     }
 
     function renderizar() {
       if (!popover) { return; }
+      var limites = obtenerLimites();
+      acotarVistaALimites(limites);
+      var minYM = parsearAnioMes(limites.minIso);
+      var maxYM = parsearAnioMes(limites.maxIso);
+      var puedePrev = !minYM || (vistaAnio > minYM.anio || (vistaAnio === minYM.anio && vistaMes > minYM.mes));
+      var puedeNext = !maxYM || (vistaAnio < maxYM.anio || (vistaAnio === maxYM.anio && vistaMes < maxYM.mes));
+
       popover.textContent = "";
 
       var head = document.createElement("div");
@@ -105,11 +175,16 @@
       btnPrev.className = "cal-nav-btn";
       btnPrev.setAttribute("aria-label", "Mes anterior");
       btnPrev.textContent = "\u2039";
-      btnPrev.addEventListener("click", function () {
-        vistaMes -= 1;
-        if (vistaMes < 0) { vistaMes = 11; vistaAnio -= 1; }
-        renderizar();
-      });
+      if (!puedePrev) {
+        btnPrev.disabled = true;
+        btnPrev.setAttribute("data-vi-tooltip-disabled", "No hay fechas disponibles antes del registro de la cuenta.");
+      } else {
+        btnPrev.addEventListener("click", function () {
+          vistaMes -= 1;
+          if (vistaMes < 0) { vistaMes = 11; vistaAnio -= 1; }
+          renderizar();
+        });
+      }
 
       var titulo = document.createElement("span");
       titulo.className = "cal-month-title";
@@ -120,11 +195,16 @@
       btnNext.className = "cal-nav-btn";
       btnNext.setAttribute("aria-label", "Mes siguiente");
       btnNext.textContent = "\u203A";
-      btnNext.addEventListener("click", function () {
-        vistaMes += 1;
-        if (vistaMes > 11) { vistaMes = 0; vistaAnio += 1; }
-        renderizar();
-      });
+      if (!puedeNext) {
+        btnNext.disabled = true;
+        btnNext.setAttribute("data-vi-tooltip-disabled", "No se pueden consultar meses futuros.");
+      } else {
+        btnNext.addEventListener("click", function () {
+          vistaMes += 1;
+          if (vistaMes > 11) { vistaMes = 0; vistaAnio += 1; }
+          renderizar();
+        });
+      }
 
       head.appendChild(btnPrev);
       head.appendChild(titulo);
@@ -154,17 +234,17 @@
       var prevAnio = vistaMes === 0 ? (vistaAnio - 1) : vistaAnio;
       var prevMes = vistaMes === 0 ? 11 : (vistaMes - 1);
       for (var i = offset - 1; i >= 0; i--) {
-        grid.appendChild(construirCeldaDia(prevAnio, prevMes, diasMesAnt - i, true));
+        grid.appendChild(construirCeldaDia(prevAnio, prevMes, diasMesAnt - i, true, limites));
       }
       for (var d = 1; d <= diasMes; d++) {
-        grid.appendChild(construirCeldaDia(vistaAnio, vistaMes, d, false));
+        grid.appendChild(construirCeldaDia(vistaAnio, vistaMes, d, false, limites));
       }
       var nextAnio = vistaMes === 11 ? (vistaAnio + 1) : vistaAnio;
       var nextMes = vistaMes === 11 ? 0 : (vistaMes + 1);
       var totalCeldas = offset + diasMes;
       var restantes = (7 - (totalCeldas % 7)) % 7;
       for (var r = 1; r <= restantes; r++) {
-        grid.appendChild(construirCeldaDia(nextAnio, nextMes, r, true));
+        grid.appendChild(construirCeldaDia(nextAnio, nextMes, r, true, limites));
       }
 
       body.appendChild(grid);
@@ -187,7 +267,7 @@
       btnHoy.className = "cal-foot-btn cal-foot-btn-primary";
       btnHoy.textContent = "Hoy";
       btnHoy.addEventListener("click", function () {
-        establecerValor(hoyIso, true);
+        establecerValor(limites.hoyIso, true);
         cerrar(true);
       });
 
@@ -230,6 +310,14 @@
     return {
       obtenerValor: function () { return valorIso; },
       limpiar: function (disparar) { establecerValor("", Boolean(disparar)); },
+      establecerFechaMinima: function (isoMin) {
+        fechaMinIso = (isoMin && ISO_DATE_RE.test(isoMin)) ? isoMin : "";
+        var limites = obtenerLimites();
+        if (valorIso && motivoDeshabilitada(valorIso, limites)) {
+          establecerValor("", true);
+        }
+        if (popover && !popover.classList.contains("hidden")) { renderizar(); }
+      },
       marcarFechasConEventos: function (listaIso) {
         fechasConEventos = {};
         (listaIso || []).forEach(function (iso) { if (iso) { fechasConEventos[iso] = true; } });

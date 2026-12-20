@@ -301,6 +301,7 @@ class VerificarResponse(BaseModel):
     valido: bool
     usuario: str
     mostrar_guia: bool = True
+    fecha_creacion: Union[str, None] = None
 
 
 class GuiaCompletadaResponse(BaseModel):

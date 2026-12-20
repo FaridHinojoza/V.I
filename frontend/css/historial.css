@@ -126,12 +126,17 @@
   justify-content: center;
 }
 
-.cal-nav-btn:hover,
-.cal-nav-btn:focus-visible {
+.cal-nav-btn:hover:not(:disabled),
+.cal-nav-btn:focus-visible:not(:disabled) {
   background: var(--canvas);
   border-color: var(--ink);
   outline: 2px solid var(--ink);
   outline-offset: 1px;
+}
+
+.cal-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .cal-body {
@@ -175,8 +180,8 @@
   justify-content: center;
 }
 
-.cal-day:hover,
-.cal-day:focus-visible {
+.cal-day:hover:not(:disabled),
+.cal-day:focus-visible:not(:disabled) {
   background: var(--canvas);
   border-color: var(--hairline-strong);
   outline: 2px solid var(--ink);
@@ -185,6 +190,15 @@
 
 .cal-day-outside {
   color: var(--muted-soft);
+}
+
+.cal-day-disabled,
+.cal-day:disabled {
+  color: var(--muted-soft);
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: transparent;
+  border-color: transparent;
 }
 
 .cal-day-today {

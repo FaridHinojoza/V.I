@@ -332,7 +332,13 @@ def verificar_sesion(
         )
 
     mostrar_guia = gestor.debeMostrarGuia(usuario)
-    return VerificarResponse(valido=True, usuario=usuario, mostrar_guia=mostrar_guia)
+    fecha_creacion = gestor.obtenerFechaCreacion(usuario)
+    return VerificarResponse(
+        valido=True,
+        usuario=usuario,
+        mostrar_guia=mostrar_guia,
+        fecha_creacion=fecha_creacion,
+    )
 
 
 @router.post("/guia-completada", response_model=GuiaCompletadaResponse)
